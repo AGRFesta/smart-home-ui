@@ -20,6 +20,7 @@ import org.agrfesta.sh.ui.api.HumidityMeasurements
 import org.agrfesta.sh.ui.home.ConnectionState
 import org.agrfesta.sh.ui.home.HomeContent
 import org.agrfesta.sh.ui.home.HomeUiState
+import org.agrfesta.sh.ui.home.SwitchOffWarning
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -168,6 +169,56 @@ class HomeContentScreenshotTest {
         }
         onRoot().captureRoboImage()
     }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_heatingOff() = runComposeUiTest {
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = homeWithHeating(false)) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_switchingOff() = runComposeUiTest {
+        val uiState = homeWithHeating(true).copy(pendingHeatingEnabled = false)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_switchOffIncomplete() = runComposeUiTest {
+        val uiState = homeWithHeating(false)
+            .copy(switchOffWarning = SwitchOffWarning.HeatersNotConfirmed(count = 1))
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_switchOnFailed() = runComposeUiTest {
+        val uiState = homeWithHeating(false).copy(switchOnFailed = true)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    private fun homeWithHeating(active: Boolean) = HomeUiState.Success(
+        data = HomeResponse(
+            globalState = GlobalState(
+                heatingActive = FieldResult.Success(active),
+                strategy = FieldResult.Success("COMFORT")
+            ),
+            areas = listOf(anArea("Soggiorno", FieldResult.Success(19.5), FieldResult.Success(21.0)))
+        )
+    )
 
     // On a 360 dp wide screen the grid has two columns of 160 dp, the narrowest card.
     private val targetTemperatureUiState = HomeUiState.Success(

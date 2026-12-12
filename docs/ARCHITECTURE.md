@@ -183,6 +183,30 @@ HomeViewModel.loadHome()
 
 ---
 
+### Heating Command Flow
+
+```
+User confirms in HomeContent
+  │
+  ▼
+HomeViewModel.setHeatingEnabled(enabled)
+  ├── HomeUiState.Success.pendingHeatingEnabled = enabled   (switch blocked)
+  └── HeatingApiClient.setEnabled(token, enabled)           [gives up after 3 minutes]
+        ├── Success       → heatingActive takes the confirmed value;
+        │                   failedHeaters not empty → switchOffWarning
+        ├── Unauthorized  → stream cancelled, then the Unauthorized Redirect Flow
+        └── error/timeout → switchOnFailed, or switchOffWarning on a switch-off
+```
+
+The stream keeps updating the data while the command is in progress. A stream event replaces the data
+and keeps the outcome of the command, unless the event makes it obsolete.
+
+`KtorHeatingApiClient` uses `defaultCommandHttpClient()`, which has no request timeout: a switch-off can
+take minutes to answer, and the default timeouts of the engines (10–15 seconds) would cut it. The caller
+owns the deadline.
+
+---
+
 ### Dependency Wiring (entry points)
 
 Both entry points follow the same pattern — they are the only place where concrete implementations are instantiated:
@@ -191,6 +215,7 @@ Both entry points follow the same pattern — they are the only place where conc
 |---|---|---|
 | `TokenRepository` | `AndroidTokenRepository` (EncryptedSharedPreferences) | `DesktopTokenRepository` (`~/.pikesta/token`) |
 | `HomeApiClient` | `KtorHomeApiClient(BuildConfig.BASE_URL)` | `KtorHomeApiClient(BuildConfig.BASE_URL)` |
+| `HeatingApiClient` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` |
 | `CoroutineScope` | `lifecycleScope` | `MainScope()` (via `remember`) |
 
 ---

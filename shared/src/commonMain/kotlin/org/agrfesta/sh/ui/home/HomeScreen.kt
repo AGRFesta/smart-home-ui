@@ -10,25 +10,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.agrfesta.sh.ui.APP_VERSION
@@ -36,7 +45,6 @@ import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
-import org.agrfesta.sh.ui.api.GlobalState
 import org.agrfesta.sh.ui.api.HeatingMeasurements
 import org.agrfesta.sh.ui.components.AppHeader
 import org.agrfesta.sh.ui.theme.HeatingOrange
@@ -52,7 +60,12 @@ fun HomeScreen(viewModel: HomeViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     MaterialTheme {
         Surface {
-            HomeContent(uiState = uiState)
+            HomeContent(
+                uiState = uiState,
+                onHeatingEnabledChange = viewModel::setHeatingEnabled,
+                onSwitchOnFailureDismiss = viewModel::dismissSwitchOnFailure,
+                onSwitchOffWarningDismiss = viewModel::dismissSwitchOffWarning
+            )
         }
     }
 }
@@ -67,50 +80,175 @@ private fun FieldWarning(tag: String) {
 }
 
 @Composable
-private fun GlobalStateBanner(globalState: GlobalState) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+private fun GlobalStateBanner(
+    uiState: HomeUiState.Success,
+    onHeatingEnabledChange: (Boolean) -> Unit,
+    onSwitchOnFailureDismiss: () -> Unit,
+    onSwitchOffWarningDismiss: () -> Unit,
+) {
+    val globalState = uiState.data.globalState
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        val heatingActive = globalState.heatingActive
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(text = "🔥", style = MaterialTheme.typography.bodyMedium)
-            if (heatingActive is Failure) {
-                FieldWarning(tag = "heating_active_warning")
-            } else {
-                Text(
-                    text = if (heatingActive == Success(true)) "ATTIVO" else "INATTIVO",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (heatingActive == Success(true)) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        HeatingRow(
+            heatingActive = globalState.heatingActive,
+            switchEnabled = uiState.pendingHeatingEnabled == null,
+            onEnabledChange = onHeatingEnabledChange
+        )
+        uiState.pendingHeatingEnabled?.let { HeatingCommandWait(enabling = it) }
+        if (globalState.heatingActive == Success(true)) {
+            StrategyRow(strategy = globalState.strategy)
         }
-        val strategy = globalState.strategy
-        if (heatingActive == Success(true) && strategy is Failure) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(text = "📋", style = MaterialTheme.typography.bodyMedium)
-                FieldWarning(tag = "strategy_warning")
-            }
-        } else if (heatingActive == Success(true) && strategy is Success && strategy.value != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(text = "📋", style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    text = strategy.value,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
+        if (uiState.switchOnFailed) {
+            SwitchOnFailureMessage(onDismiss = onSwitchOnFailureDismiss)
+        }
+        uiState.switchOffWarning?.let {
+            SwitchOffWarningMessage(
+                warning = it,
+                onRetry = { onHeatingEnabledChange(false) },
+                retryEnabled = uiState.pendingHeatingEnabled == null,
+                onDismiss = onSwitchOffWarningDismiss
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeatingRow(
+    heatingActive: FieldResult<Boolean>,
+    switchEnabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+) {
+    // The value waiting for the user's confirmation: null when no confirmation is open.
+    var requestedValue by remember { mutableStateOf<Boolean?>(null) }
+    requestedValue?.let { enabled ->
+        HeatingConfirmationDialog(
+            enabled = enabled,
+            onConfirm = {
+                requestedValue = null
+                onEnabledChange(enabled)
+            },
+            onDismiss = { requestedValue = null }
+        )
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = "🔥", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = "Riscaldamento",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f)
+        )
+        when (heatingActive) {
+            is Failure -> FieldWarning(tag = "heating_active_warning")
+            is Success -> Switch(
+                checked = heatingActive.value,
+                onCheckedChange = { requestedValue = it },
+                enabled = switchEnabled,
+                modifier = Modifier.testTag("heating_switch").semantics { contentDescription = "Riscaldamento" }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeatingCommandWait(enabling: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+        Text(
+            text = if (enabling) "Accensione in corso…" else "Spegnimento in corso…",
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+@Composable
+private fun SwitchOnFailureMessage(onDismiss: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "Accensione non riuscita",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f)
+        )
+        DismissButton(description = "Chiudi errore di accensione", onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun SwitchOffWarningMessage(
+    warning: SwitchOffWarning,
+    onRetry: () -> Unit,
+    retryEnabled: Boolean,
+    onDismiss: () -> Unit,
+) {
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FieldWarning(tag = "switch_off_warning")
+            Text(
+                text = warning.text(),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            TextButton(onClick = onRetry, enabled = retryEnabled) { Text(text = "Riprova") }
+            DismissButton(description = "Chiudi avviso di spegnimento", onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun DismissButton(description: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(text = "✕", modifier = Modifier.semantics { contentDescription = description })
+    }
+}
+
+private fun SwitchOffWarning.text() = when (this) {
+    is SwitchOffWarning.HeatersNotConfirmed ->
+        if (count == 1) "1 termosifone potrebbe essere ancora acceso"
+        else "$count termosifoni potrebbero essere ancora accesi"
+    SwitchOffWarning.CommandNotConfirmed ->
+        "Spegnimento non confermato: i termosifoni potrebbero essere ancora accesi"
+}
+
+@Composable
+private fun HeatingConfirmationDialog(enabled: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = if (enabled) "Accendere il riscaldamento?" else "Spegnere il riscaldamento?") },
+        text = {
+            Text(text = if (enabled) "Ogni area seguirà il suo programma." else "Tutti i termosifoni verranno spenti.")
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(text = "Annulla") } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(text = if (enabled) "Accendi" else "Spegni") } }
+    )
+}
+
+@Composable
+private fun StrategyRow(strategy: FieldResult<String?>) {
+    if (strategy == Success(null)) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = "📋", style = MaterialTheme.typography.bodyMedium)
+        when (strategy) {
+            is Failure -> FieldWarning(tag = "strategy_warning")
+            is Success -> Text(
+                text = strategy.value.orEmpty(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary
+            )
         }
     }
 }
@@ -210,7 +348,12 @@ private fun AreaCard(area: Area, heatingActive: Boolean) {
 }
 
 @Composable
-fun HomeContent(uiState: HomeUiState) {
+fun HomeContent(
+    uiState: HomeUiState,
+    onHeatingEnabledChange: (Boolean) -> Unit = {},
+    onSwitchOnFailureDismiss: () -> Unit = {},
+    onSwitchOffWarningDismiss: () -> Unit = {},
+) {
     Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
         AppHeader()
         if (uiState is HomeUiState.Success && uiState.connectionState == ConnectionState.Reconnecting) {
@@ -240,7 +383,12 @@ fun HomeContent(uiState: HomeUiState) {
                     modifier = Modifier.fillMaxSize()
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        GlobalStateBanner(globalState = uiState.data.globalState)
+                        GlobalStateBanner(
+                            uiState = uiState,
+                            onHeatingEnabledChange = onHeatingEnabledChange,
+                            onSwitchOnFailureDismiss = onSwitchOnFailureDismiss,
+                            onSwitchOffWarningDismiss = onSwitchOffWarningDismiss
+                        )
                     }
                     items(uiState.data.areas, key = { it.id }) { area ->
                         AreaCard(
