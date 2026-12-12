@@ -285,4 +285,69 @@ class HomeViewModelConnectStreamTest {
         state.data shouldBe homeResponse
         state.connectionState shouldBe ConnectionState.Connected
     }
+
+    @Test
+    fun `connectStream does not open a second stream when the first is still open`() {
+        // Given
+        var openStreams = 0
+        every { mockStreamApiClient.streamHome("test-token") } returns flow {
+            openStreams++
+            emit(HomeStreamEvent.Data(aHomeResponse()))
+            awaitCancellation()
+        }
+        viewModel.connectStream()
+        testScope.advanceUntilIdle()
+
+        // When
+        viewModel.connectStream()
+        testScope.advanceUntilIdle()
+
+        // Then
+        withClue("Expected a single open stream") {
+            openStreams shouldBe 1
+        }
+    }
+
+    @Test
+    fun `connectStream opens a new stream after the previous one was rejected as Unauthorized`() {
+        // Given
+        val homeResponse = aHomeResponse()
+        every { mockStreamApiClient.streamHome("rejected-token") } returns flowOf(HomeStreamEvent.Unauthorized)
+        every { mockStreamApiClient.streamHome("new-token") } returns flow {
+            emit(HomeStreamEvent.Data(homeResponse))
+            awaitCancellation()
+        }
+        every { mockTokenRepository.getToken() } returns "rejected-token"
+        viewModel.connectStream()
+        testScope.advanceUntilIdle()
+        viewModel.uiState.value shouldBe HomeUiState.Unauthorized
+        every { mockTokenRepository.getToken() } returns "new-token"
+
+        // When
+        viewModel.connectStream()
+        testScope.advanceUntilIdle()
+
+        // Then
+        val state = assertIs<HomeUiState.Success>(viewModel.uiState.value)
+        state.data shouldBe homeResponse
+    }
+
+    @Test
+    fun `connectStream rejected while nobody is collecting delivers the unauthorized event to the next collector`() {
+        // Given
+        every { mockStreamApiClient.streamHome("test-token") } returns flowOf(HomeStreamEvent.Unauthorized)
+        var eventsReceived = 0
+        viewModel.connectStream()
+        testScope.advanceUntilIdle()
+
+        // When
+        val collectJob = testScope.launch { viewModel.unauthorizedEvent.collect { eventsReceived++ } }
+        testScope.advanceUntilIdle()
+
+        // Then
+        withClue("unauthorized events received by a collector attached after the rejection") {
+            eventsReceived shouldBe 1
+        }
+        collectJob.cancel()
+    }
 }
