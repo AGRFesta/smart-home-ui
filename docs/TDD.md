@@ -117,7 +117,8 @@ Use `onNodeWithTag` (via `Modifier.testTag(...)`) when a node cannot be identifi
 1. Before writing any code, analyze the task and create a **strictly ordered bulleted list** of test cases you plan to write.
 2. Order the list logically: start with the absolute simplest degenerate case (e.g., null/empty inputs, initial state, validation failures), then progress to base success cases, and finally complex edge cases or API failure scenarios.
 3. For each test case, note in parentheses which test level it belongs to: `(Unit)`, `(Compose UI)`, or `(Integration)`.
-4. **BARRIER - STOP AND ASK:** Present this list to the user and ask for approval. **Do not write any code** until the list is approved or amended.
+4. When the task has an issue draft in `issues/`, derive the list from its examples and write it in the *Test list* section of the draft, in the format of [`ISSUE_FORMAT.md`](ISSUE_FORMAT.md) § Test list. Update it at every cycle.
+5. **BARRIER - STOP AND ASK:** Present this list to the user and ask for approval. **Do not write any code** until the list is approved or amended.
 
 ## Phase 1: RED (Writing ONE Single Test)
 

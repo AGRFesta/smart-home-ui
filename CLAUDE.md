@@ -6,6 +6,8 @@ Kotlin Multiplatform application targeting Android and Desktop (JVM) using Compo
 
 This project follows strict TDD. **Read `docs/TDD.md` before writing any test or production code.** It defines the mandatory Red→Green→Refactor cycle, the phase barriers, and all test writing conventions.
 
+**Read `docs/ISSUE_FORMAT.md` before writing, refining or developing an issue.** It defines the issue lifecycle, the Example Mapping format, and where to read the backend API documentation. Drafts live in `issues/` (not versioned) and are written in Italian.
+
 **Read `docs/ARCHITECTURE.md` before adding new code.** It defines module boundaries, the screen anatomy (ViewModel + UiState + Composable), naming conventions, and system boundaries.
 
 **Read `docs/SCREENSHOT_TESTING.md` before modifying Android UI composables.** It explains how to record new baselines and verify screenshots locally (verification is local-only, not enforced on CI).
