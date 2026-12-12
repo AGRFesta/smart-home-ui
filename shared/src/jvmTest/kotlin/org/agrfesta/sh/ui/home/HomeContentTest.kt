@@ -343,7 +343,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithText("21.5°C").assertIsDisplayed()
+        onNodeWithText("21.5°").assertIsDisplayed()
     }
 
     @Test
@@ -445,7 +445,7 @@ class HomeContentTest {
 
         // Then
         onNodeWithTag("area_alerts_warning").assertIsDisplayed()
-        onNodeWithText("21.5°C").assertIsDisplayed()
+        onNodeWithText("21.5°").assertIsDisplayed()
     }
 
     @Test

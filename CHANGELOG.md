@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Target temperature on the home dashboard: while heating is active, each heated area
+  card shows the scheduled temperature next to the measured one (`19.5° → 21.0°`), and
+  a warning glyph when the target cannot be retrieved (#40).
+
+### Changed
+
+- Temperatures on the area cards are shown with `°` instead of `°C` (#40).
+
 ## [1.2.0] - 2026-07-13
 
 ### Added

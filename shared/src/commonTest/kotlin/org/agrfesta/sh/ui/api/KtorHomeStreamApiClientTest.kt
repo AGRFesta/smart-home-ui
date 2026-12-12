@@ -125,6 +125,37 @@ class KtorHomeStreamApiClientTest {
     }
 
     @Test
+    fun `streamHome emits Data event carrying the target temperature of an area`() = runTest {
+        // Given
+        val responseJson =
+            """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},""" +
+            """"areas":[{"id":"living-room","name":"Soggiorno","measurements":{"heating":{""" +
+            """"currentTemperature":{"type":"success","value":19.5},"targetTemperature":{"type":"success","value":21.0}}}}]}"""
+        val mockEngine = MockEngine { _ ->
+            respond(
+                content = "data:$responseJson\n\n",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "text/event-stream")
+            )
+        }
+        val sut = testClient(mockEngine)
+
+        // When
+        val events = mutableListOf<HomeStreamEvent>()
+        sut.streamHome("any-token").collect { events.add(it) }
+
+        // Then
+        withClue("Expected exactly one HomeStreamEvent.Data to be emitted") {
+            events.size shouldBe 1
+        }
+        val event = assertIs<HomeStreamEvent.Data>(events.first())
+        event.homeResponse.areas.first().measurements.heating shouldBe HeatingMeasurements(
+            currentTemperature = FieldResult.Success(19.5),
+            targetTemperature = FieldResult.Success(21.0)
+        )
+    }
+
+    @Test
     fun `streamHome emits multiple Data events for multiple consecutive SSE events`() = runTest {
         // Given
         val json1 = """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},"areas":[]}"""

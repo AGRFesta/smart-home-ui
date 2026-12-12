@@ -3,6 +3,7 @@ package org.agrfesta.sh.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,10 +33,16 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.agrfesta.sh.ui.APP_VERSION
 import org.agrfesta.sh.ui.api.Area
+import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
 import org.agrfesta.sh.ui.api.GlobalState
+import org.agrfesta.sh.ui.api.HeatingMeasurements
 import org.agrfesta.sh.ui.components.AppHeader
+import org.agrfesta.sh.ui.theme.HeatingOrange
+
+// Tight enough to keep two temperatures with two decimals on one line in a 160 dp card.
+private val ArrowSpacing = 2.dp
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel) {
@@ -109,7 +116,51 @@ private fun GlobalStateBanner(globalState: GlobalState) {
 }
 
 @Composable
-private fun AreaCard(area: Area) {
+private fun TemperatureRow(heating: HeatingMeasurements, heatingActive: Boolean) {
+    // Arrow and target wrap together when the card is too narrow for both temperatures.
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(ArrowSpacing),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(text = "🌡", style = MaterialTheme.typography.bodyMedium)
+            when (val currentTemperature = heating.currentTemperature) {
+                is Failure -> FieldWarning(tag = "temperature_warning")
+                is Success -> Text(
+                    text = currentTemperature.value?.let { "$it°" } ?: "─",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        if (heatingActive && heating.targetTemperature != Success(null)) {
+            TargetTemperature(targetTemperature = heating.targetTemperature)
+        }
+    }
+}
+
+@Composable
+private fun TargetTemperature(targetTemperature: FieldResult<Double?>) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ArrowSpacing)
+    ) {
+        Text(text = "→", style = MaterialTheme.typography.bodyMedium)
+        when (targetTemperature) {
+            is Failure -> FieldWarning(tag = "target_temperature_warning")
+            is Success -> Text(
+                text = "${targetTemperature.value}°",
+                style = MaterialTheme.typography.bodyMedium,
+                color = HeatingOrange
+            )
+        }
+    }
+}
+
+@Composable
+private fun AreaCard(area: Area, heatingActive: Boolean) {
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -152,19 +203,7 @@ private fun AreaCard(area: Area) {
                 }
             }
             area.measurements.heating?.let { heating ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(text = "🌡", style = MaterialTheme.typography.bodyMedium)
-                    when (val currentTemperature = heating.currentTemperature) {
-                        is Failure -> FieldWarning(tag = "temperature_warning")
-                        is Success -> Text(
-                            text = if (currentTemperature.value != null) "${currentTemperature.value}°C" else "─",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                TemperatureRow(heating = heating, heatingActive = heatingActive)
             }
         }
     }
@@ -204,7 +243,10 @@ fun HomeContent(uiState: HomeUiState) {
                         GlobalStateBanner(globalState = uiState.data.globalState)
                     }
                     items(uiState.data.areas, key = { it.id }) { area ->
-                        AreaCard(area = area)
+                        AreaCard(
+                            area = area,
+                            heatingActive = uiState.data.globalState.heatingActive == Success(true)
+                        )
                     }
                 }
             }
