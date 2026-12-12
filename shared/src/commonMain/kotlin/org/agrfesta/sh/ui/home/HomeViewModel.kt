@@ -15,12 +15,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingApiClient
+import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.api.HomeResponse
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.api.HomeStreamEvent
 import org.agrfesta.sh.ui.api.SetHeatingEnabledResult
+import org.agrfesta.sh.ui.api.SetHeatingStrategyResult
 import org.agrfesta.sh.ui.platform.TokenRepository
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class HomeViewModel(
     private val homeStreamApiClient: HomeStreamApiClient,
@@ -36,6 +40,7 @@ class HomeViewModel(
 
     private var streamJob: Job? = null
     private var heatingCommandJob: Job? = null
+    private var strategyCommandJob: Job? = null
 
     fun connectStream() {
         streamJob = scope.launch {
@@ -51,6 +56,7 @@ class HomeViewModel(
                             is HomeStreamEvent.Data -> _uiState.update { it.withHome(event.homeResponse) }
                             is HomeStreamEvent.Unauthorized -> {
                                 heatingCommandJob?.cancel()
+                                strategyCommandJob?.cancel()
                                 emitUnauthorized()
                                 active = false
                             }
@@ -74,9 +80,10 @@ class HomeViewModel(
     fun setHeatingEnabled(enabled: Boolean) {
         if (heatingCommandJob?.isActive == true) return
         heatingCommandJob = scope.launch {
-            val token = tokenRepository.getToken() ?: return@launch redirectFromCommand()
+            val token = tokenRepository.getToken()
+                ?: return@launch redirectFromCommand(otherCommandJob = strategyCommandJob)
             updateSuccess { it.copy(pendingHeatingEnabled = enabled, switchOnFailed = false) }
-            when (val result = sendHeatingEnabled(token, enabled)) {
+            when (val result = resultOrNull(HEATING_TIMEOUT) { heatingApiClient.setEnabled(token, enabled) }) {
                 is SetHeatingEnabledResult.Success -> updateSuccess {
                     it.withHeatingActive(result.enabled).copy(
                         pendingHeatingEnabled = null,
@@ -84,12 +91,33 @@ class HomeViewModel(
                         else SwitchOffWarning.HeatersNotConfirmed(result.failedHeaters.size)
                     )
                 }
-                SetHeatingEnabledResult.Unauthorized -> redirectFromCommand()
+                SetHeatingEnabledResult.Unauthorized -> redirectFromCommand(otherCommandJob = strategyCommandJob)
                 null -> updateSuccess {
                     it.copy(
                         pendingHeatingEnabled = null,
                         switchOnFailed = enabled && !it.data.isHeatingOn(),
                         switchOffWarning = if (enabled) it.switchOffWarning else SwitchOffWarning.CommandNotConfirmed
+                    )
+                }
+            }
+        }
+    }
+
+    fun setHeatingStrategy(strategy: HeatingStrategy) {
+        if (strategyCommandJob?.isActive == true) return
+        strategyCommandJob = scope.launch {
+            val token = tokenRepository.getToken()
+                ?: return@launch redirectFromCommand(otherCommandJob = heatingCommandJob)
+            updateSuccess { it.copy(pendingStrategy = strategy, failedStrategy = null) }
+            when (val result = resultOrNull(STRATEGY_TIMEOUT) { heatingApiClient.setStrategy(token, strategy) }) {
+                is SetHeatingStrategyResult.Success -> updateSuccess {
+                    it.withStrategy(result.strategy).copy(pendingStrategy = null)
+                }
+                SetHeatingStrategyResult.Unauthorized -> redirectFromCommand(otherCommandJob = heatingCommandJob)
+                null -> updateSuccess {
+                    it.copy(
+                        pendingStrategy = null,
+                        failedStrategy = strategy.takeUnless { requested -> it.data.makesFailureObsolete(requested) }
                     )
                 }
             }
@@ -104,16 +132,22 @@ class HomeViewModel(
         updateSuccess { it.copy(switchOffWarning = null) }
     }
 
-    // A stream still open with the rejected token would redirect a second time, even after a new login.
-    private suspend fun redirectFromCommand() {
+    fun dismissStrategyFailure() {
+        updateSuccess { it.copy(failedStrategy = null) }
+    }
+
+    // A stream or another command still open with the rejected token would redirect a second time,
+    // even after a new login.
+    private suspend fun redirectFromCommand(otherCommandJob: Job?) {
+        otherCommandJob?.cancel()
         streamJob?.cancel()
         emitUnauthorized()
     }
 
-    /** Returns null when the backend did not confirm the command. */
-    private suspend fun sendHeatingEnabled(token: String, enabled: Boolean): SetHeatingEnabledResult? =
+    /** Returns null when the backend did not confirm the command within the [timeout]. */
+    private suspend fun <T : Any> resultOrNull(timeout: Duration, command: suspend () -> T): T? =
         try {
-            withTimeoutOrNull(COMMAND_TIMEOUT) { heatingApiClient.setEnabled(token, enabled) }
+            withTimeoutOrNull(timeout) { command() }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -128,7 +162,10 @@ class HomeViewModel(
         private const val RETRY_DELAY_MS = 5_000L
 
         // A switch-off waits for the heating evaluation in progress, which can take minutes.
-        private val COMMAND_TIMEOUT = 3.minutes
+        private val HEATING_TIMEOUT = 3.minutes
+
+        // The backend saves the strategy at once, without waiting for an evaluation.
+        private val STRATEGY_TIMEOUT = 15.seconds
     }
 
     private suspend fun transitionToReconnecting() {
@@ -145,20 +182,33 @@ class HomeViewModel(
     }
 }
 
-// The outcome of the heating command survives a new event, except when the event makes it obsolete: heating on
-// contradicts a failed switch-on, and heating going from off to on ends the warning about the heaters.
+// The outcome of a command survives a new event, except when the event makes it obsolete: heating on contradicts a
+// failed switch-on, heating going from off to on ends the warning about the heaters, and a failed strategy change no
+// longer matters when the requested strategy is in place or heating is off.
 private fun HomeUiState.withHome(home: HomeResponse): HomeUiState.Success =
     if (this is HomeUiState.Success) copy(
         data = home,
         connectionState = ConnectionState.Connected,
         switchOnFailed = switchOnFailed && !home.isHeatingOn(),
-        switchOffWarning = if (data.isHeatingOff() && home.isHeatingOn()) null else switchOffWarning
+        switchOffWarning = if (data.isHeatingOff() && home.isHeatingOn()) null else switchOffWarning,
+        failedStrategy = failedStrategy?.takeUnless { home.makesFailureObsolete(it) }
     )
     else HomeUiState.Success(data = home)
 
 private fun HomeUiState.Success.withHeatingActive(active: Boolean) =
-    copy(data = data.copy(globalState = data.globalState.copy(heatingActive = FieldResult.Success(active))))
+    copy(
+        data = data.copy(globalState = data.globalState.copy(heatingActive = FieldResult.Success(active))),
+        failedStrategy = failedStrategy.takeIf { active }
+    )
+
+private fun HomeUiState.Success.withStrategy(strategy: HeatingStrategy) =
+    copy(data = data.copy(globalState = data.globalState.copy(strategy = FieldResult.Success(strategy.name))))
 
 private fun HomeResponse.isHeatingOn() = globalState.heatingActive == FieldResult.Success(true)
 
 private fun HomeResponse.isHeatingOff() = globalState.heatingActive == FieldResult.Success(false)
+
+private fun HomeResponse.hasStrategy(strategy: HeatingStrategy) =
+    globalState.strategy == FieldResult.Success(strategy.name)
+
+private fun HomeResponse.makesFailureObsolete(requested: HeatingStrategy) = hasStrategy(requested) || isHeatingOff()

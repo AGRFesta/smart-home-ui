@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,9 +19,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingApiClient
+import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.api.HomeStreamEvent
 import org.agrfesta.sh.ui.api.SetHeatingEnabledResult
+import org.agrfesta.sh.ui.api.SetHeatingStrategyResult
 import org.agrfesta.sh.ui.platform.TokenRepository
 import kotlin.test.Test
 
@@ -160,8 +163,55 @@ class HomeScreenIntegrationTest {
         onNodeWithText("Riprova").assertDoesNotExist()
     }
 
-    private fun streamShowsHeating(active: Boolean) {
-        val home = aHomeResponse().copy(globalState = aGlobalState(heatingActive = FieldResult.Success(active)))
+    @Test
+    fun `should show the chosen strategy when the backend confirms it`() = runComposeUiTest {
+        // Given
+        streamShowsHeating(active = true, strategy = "COMFORT")
+        val response = CompletableDeferred<SetHeatingStrategyResult>()
+        coEvery { heatingApiClient.setStrategy("test-token", HeatingStrategy.ECONOMY) } coAnswers { response.await() }
+        setContent { HomeScreen(viewModel = viewModel) }
+
+        // When
+        onNodeWithText("Risparmio").performClick()
+
+        // Then
+        onNodeWithText("Comfort").assertIsSelected()
+        onNodeWithText("Cambio in corso…").assertIsDisplayed()
+
+        // When
+        response.complete(SetHeatingStrategyResult.Success(HeatingStrategy.ECONOMY))
+
+        // Then
+        onNodeWithText("Risparmio").assertIsSelected()
+        onNodeWithText("Scalda quando ne hanno bisogno più aree").assertIsDisplayed()
+        onNodeWithText("Cambio in corso…").assertDoesNotExist()
+    }
+
+    @Test
+    fun `should show the failed strategy change until the user closes it`() = runComposeUiTest {
+        // Given
+        streamShowsHeating(active = true, strategy = "COMFORT")
+        coEvery { heatingApiClient.setStrategy("test-token", HeatingStrategy.ECONOMY) } throws
+            RuntimeException("Network error")
+        setContent { HomeScreen(viewModel = viewModel) }
+        onNodeWithText("Risparmio").performClick()
+        onNodeWithText("Strategia non modificata").assertIsDisplayed()
+        onNodeWithText("Comfort").assertIsSelected()
+
+        // When
+        onNodeWithText("✕").performClick()
+
+        // Then
+        onNodeWithText("Strategia non modificata").assertDoesNotExist()
+    }
+
+    private fun streamShowsHeating(active: Boolean, strategy: String? = null) {
+        val home = aHomeResponse().copy(
+            globalState = aGlobalState(
+                heatingActive = FieldResult.Success(active),
+                strategy = FieldResult.Success(strategy)
+            )
+        )
         every { homeStreamApiClient.streamHome("test-token") } returns MutableStateFlow(HomeStreamEvent.Data(home))
     }
 }
