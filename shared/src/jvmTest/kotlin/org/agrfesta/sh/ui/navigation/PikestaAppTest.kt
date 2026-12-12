@@ -10,6 +10,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.agrfesta.sh.ui.api.HeatingApiClient
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.auth.AuthViewModel
 import org.agrfesta.sh.ui.home.HomeViewModel
@@ -26,6 +27,7 @@ class PikestaAppTest {
     )
     private val homeViewModel = HomeViewModel(
         mockk<HomeStreamApiClient>().also { every { it.streamHome(any()) } returns flow { awaitCancellation() } },
+        mockk<HeatingApiClient>(),
         mockk<TokenRepository>().also { every { it.getToken() } returns "test-token" },
         TestScope(UnconfinedTestDispatcher())
     )

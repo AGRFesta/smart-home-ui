@@ -2,6 +2,8 @@ package org.agrfesta.sh.ui.api
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -15,6 +17,18 @@ internal val lenientJson = Json { ignoreUnknownKeys = true }
 internal fun defaultHttpClient() = HttpClient {
     install(ContentNegotiation) {
         json(lenientJson)
+    }
+}
+
+// A switch-off can take minutes to answer, longer than the default timeouts of the engines:
+// the caller decides when to stop waiting.
+internal fun defaultCommandHttpClient() = HttpClient {
+    install(ContentNegotiation) {
+        json(lenientJson)
+    }
+    install(HttpTimeout) {
+        requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+        socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
     }
 }
 
