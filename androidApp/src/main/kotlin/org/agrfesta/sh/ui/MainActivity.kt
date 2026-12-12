@@ -5,16 +5,15 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import org.agrfesta.sh.ui.api.KtorHeatingApiClient
 import org.agrfesta.sh.ui.api.KtorHomeStreamApiClient
-import org.agrfesta.sh.ui.auth.AuthViewModel
-import org.agrfesta.sh.ui.home.HomeViewModel
 import org.agrfesta.sh.ui.navigation.PikestaApp
 import org.agrfesta.sh.ui.platform.AndroidTokenRepository
-import org.agrfesta.sh.ui.startup.StartupViewModel
 
 class MainActivity : ComponentActivity() {
 
@@ -22,29 +21,27 @@ class MainActivity : ComponentActivity() {
         internal var dependencyFactory: ((Context) -> AppDependencies)? = null
     }
 
+    private val retained: RetainedViewModels by viewModels {
+        viewModelFactory { initializer { RetainedViewModels(createDependencies()) } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val deps = dependencyFactory?.invoke(applicationContext) ?: AppDependencies(
-            tokenRepository = AndroidTokenRepository(applicationContext),
-            homeStreamApiClient = KtorHomeStreamApiClient(baseUrl = BuildConfig.BASE_URL),
-            heatingApiClient = KtorHeatingApiClient(baseUrl = BuildConfig.BASE_URL),
-        )
-
-        val startupViewModel = StartupViewModel(deps.tokenRepository, lifecycleScope)
-        val authViewModel = AuthViewModel(deps.tokenRepository, lifecycleScope)
-        val homeViewModel = HomeViewModel(
-            deps.homeStreamApiClient,
-            deps.heatingApiClient,
-            deps.tokenRepository,
-            lifecycleScope
-        )
-        startupViewModel.checkToken()
-
         setContent {
-            val uiState by startupViewModel.uiState.collectAsState()
-            PikestaApp(uiState = uiState, authViewModel = authViewModel, homeViewModel = homeViewModel)
+            val uiState by retained.startupViewModel.uiState.collectAsState()
+            PikestaApp(
+                uiState = uiState,
+                authViewModel = retained.authViewModel,
+                homeViewModel = retained.homeViewModel
+            )
         }
     }
+
+    private fun createDependencies() = dependencyFactory?.invoke(applicationContext) ?: AppDependencies(
+        tokenRepository = AndroidTokenRepository(applicationContext),
+        homeStreamApiClient = KtorHomeStreamApiClient(baseUrl = BuildConfig.BASE_URL),
+        heatingApiClient = KtorHeatingApiClient(baseUrl = BuildConfig.BASE_URL),
+    )
 }

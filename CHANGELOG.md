@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the dashboard tells when no strategy is set (#39).
 - Temperatures on the area cards are shown with `°` instead of `°C` (#40).
 
+### Fixed
+
+- On Android the app keeps what it shows when the phone is rotated, or when the theme, the font size
+  or the window size changes: the last data, the connection state, the heating commands in progress,
+  the open confirmation, the warnings and the invalid token message. Before, it started again from the
+  loading indicator (#41).
+
 ## [1.2.0] - 2026-07-13
 
 ### Added

@@ -3,13 +3,13 @@ package org.agrfesta.sh.ui.home
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,14 +35,16 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    private val _unauthorizedEvent = MutableSharedFlow<Unit>()
-    val unauthorizedEvent: SharedFlow<Unit> = _unauthorizedEvent.asSharedFlow()
+    // Android can recreate the activity while the token is being rejected: the event waits for the next collector.
+    private val _unauthorizedEvent = Channel<Unit>(Channel.CONFLATED)
+    val unauthorizedEvent: Flow<Unit> = _unauthorizedEvent.receiveAsFlow()
 
     private var streamJob: Job? = null
     private var heatingCommandJob: Job? = null
     private var strategyCommandJob: Job? = null
 
     fun connectStream() {
+        if (streamJob?.isActive == true) return
         streamJob = scope.launch {
             val token = tokenRepository.getToken() ?: run {
                 emitUnauthorized()
@@ -178,7 +180,7 @@ class HomeViewModel(
 
     private suspend fun emitUnauthorized() {
         _uiState.value = HomeUiState.Unauthorized
-        _unauthorizedEvent.emit(Unit)
+        _unauthorizedEvent.send(Unit)
     }
 }
 

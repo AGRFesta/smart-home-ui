@@ -69,4 +69,23 @@ class AuthViewModelTest {
         }
         job.cancel()
     }
+
+    @Test
+    fun `saveToken completed while nobody is collecting delivers the navigation event to the next collector`() {
+        // Given
+        every { tokenRepository.saveToken(any()) } just runs
+        var eventsReceived = 0
+        viewModel.saveToken("my-secret-token")
+        testScope.advanceUntilIdle()
+
+        // When
+        val job = testScope.launch { viewModel.navigationEvent.collect { eventsReceived++ } }
+        testScope.advanceUntilIdle()
+
+        // Then
+        withClue("navigation events received by a collector attached after the save") {
+            eventsReceived shouldBe 1
+        }
+        job.cancel()
+    }
 }
