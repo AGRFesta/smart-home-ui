@@ -88,6 +88,60 @@ class KtorHeatingApiClientTest {
         // Then
         exception.message shouldBe "Unexpected status: 500 Internal Server Error"
     }
+
+    @Test
+    fun `setStrategy sends the strategy with the token and returns the saved one`() = runTest {
+        // Given
+        var sentRequest: HttpRequestData? = null
+        val mockEngine = MockEngine { request ->
+            sentRequest = request
+            respondJson("""{ "strategy": "ECONOMY" }""")
+        }
+        val sut = testClient(mockEngine)
+
+        // When
+        val result = sut.setStrategy(token = "my-secret-token", strategy = HeatingStrategy.ECONOMY)
+
+        // Then
+        val request = checkNotNull(sentRequest) { "No request was sent" }
+        request.method shouldBe HttpMethod.Put
+        request.url.toString() shouldBe "http://test/heating/strategy"
+        request.headers[HttpHeaders.Authorization] shouldBe "Bearer my-secret-token"
+        request.body.contentType?.withoutParameters() shouldBe ContentType.Application.Json
+        Json.parseToJsonElement(request.body.toByteArray().decodeToString()) shouldBe
+            Json.parseToJsonElement("""{ "strategy": "ECONOMY" }""")
+        result shouldBe SetHeatingStrategyResult.Success(strategy = HeatingStrategy.ECONOMY)
+    }
+
+    @Test
+    fun `setStrategy returns Unauthorized when server responds with 401`() = runTest {
+        // Given
+        val mockEngine = MockEngine { respond(content = "", status = HttpStatusCode.Unauthorized) }
+        val sut = testClient(mockEngine)
+
+        // When
+        val result = sut.setStrategy(token = "invalid-token", strategy = HeatingStrategy.ECONOMY)
+
+        // Then
+        result shouldBe SetHeatingStrategyResult.Unauthorized
+    }
+
+    @Test
+    fun `setStrategy throws RuntimeException when server responds with 500`() = runTest {
+        // Given
+        val mockEngine = MockEngine {
+            respondJson("""{ "message": "Unable to save the heating strategy" }""", status = HttpStatusCode.InternalServerError)
+        }
+        val sut = testClient(mockEngine)
+
+        // When
+        val exception = assertFailsWith<RuntimeException> {
+            sut.setStrategy(token = "any-token", strategy = HeatingStrategy.ECONOMY)
+        }
+
+        // Then
+        exception.message shouldBe "Unexpected status: 500 Internal Server Error"
+    }
 }
 
 private fun MockRequestHandleScope.respondJson(body: String, status: HttpStatusCode = HttpStatusCode.OK) = respond(

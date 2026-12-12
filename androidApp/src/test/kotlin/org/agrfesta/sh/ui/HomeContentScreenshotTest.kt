@@ -15,6 +15,7 @@ import org.agrfesta.sh.ui.api.AreaMeasurements
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.GlobalState
 import org.agrfesta.sh.ui.api.HeatingMeasurements
+import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.api.HomeResponse
 import org.agrfesta.sh.ui.api.HumidityMeasurements
 import org.agrfesta.sh.ui.home.ConnectionState
@@ -210,11 +211,40 @@ class HomeContentScreenshotTest {
         onRoot().captureRoboImage()
     }
 
-    private fun homeWithHeating(active: Boolean) = HomeUiState.Success(
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_noStrategy() = runComposeUiTest {
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = homeWithHeating(true, strategy = null)) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_changingStrategy() = runComposeUiTest {
+        val uiState = homeWithHeating(true).copy(pendingStrategy = HeatingStrategy.ECONOMY)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_strategyChangeFailed() = runComposeUiTest {
+        val uiState = homeWithHeating(true).copy(failedStrategy = HeatingStrategy.ECONOMY)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    private fun homeWithHeating(active: Boolean, strategy: String? = "COMFORT") = HomeUiState.Success(
         data = HomeResponse(
             globalState = GlobalState(
                 heatingActive = FieldResult.Success(active),
-                strategy = FieldResult.Success("COMFORT")
+                strategy = FieldResult.Success(strategy)
             ),
             areas = listOf(anArea("Soggiorno", FieldResult.Success(19.5), FieldResult.Success(21.0)))
         )
