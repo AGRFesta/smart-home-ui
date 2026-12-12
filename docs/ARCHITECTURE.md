@@ -201,6 +201,10 @@ HomeViewModel.setHeatingEnabled(enabled)
 The stream keeps updating the data while the command is in progress. A stream event replaces the data
 and keeps the outcome of the command, unless the event makes it obsolete.
 
+`HomeViewModel.setHeatingStrategy(strategy)` follows the same flow with its own state (`pendingStrategy`,
+`failedStrategy`) and gives up after 15 seconds, because the backend answers without waiting for an
+evaluation. The two commands can be in progress together; a `401` on one cancels the other.
+
 `KtorHeatingApiClient` uses `defaultCommandHttpClient()`, which has no request timeout: a switch-off can
 take minutes to answer, and the default timeouts of the engines (10–15 seconds) would cut it. The caller
 owns the deadline.

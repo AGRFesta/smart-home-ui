@@ -17,11 +17,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -39,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import org.agrfesta.sh.ui.APP_VERSION
 import org.agrfesta.sh.ui.api.Area
@@ -46,11 +52,14 @@ import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
 import org.agrfesta.sh.ui.api.HeatingMeasurements
+import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.components.AppHeader
 import org.agrfesta.sh.ui.theme.HeatingOrange
 
 // Tight enough to keep two temperatures with two decimals on one line in a 160 dp card.
 private val ArrowSpacing = 2.dp
+
+private val StrategyOptions = listOf(HeatingStrategy.ECONOMY, HeatingStrategy.COMFORT)
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel) {
@@ -64,7 +73,9 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 uiState = uiState,
                 onHeatingEnabledChange = viewModel::setHeatingEnabled,
                 onSwitchOnFailureDismiss = viewModel::dismissSwitchOnFailure,
-                onSwitchOffWarningDismiss = viewModel::dismissSwitchOffWarning
+                onSwitchOffWarningDismiss = viewModel::dismissSwitchOffWarning,
+                onStrategyChange = viewModel::setHeatingStrategy,
+                onStrategyFailureDismiss = viewModel::dismissStrategyFailure
             )
         }
     }
@@ -85,6 +96,8 @@ private fun GlobalStateBanner(
     onHeatingEnabledChange: (Boolean) -> Unit,
     onSwitchOnFailureDismiss: () -> Unit,
     onSwitchOffWarningDismiss: () -> Unit,
+    onStrategyChange: (HeatingStrategy) -> Unit,
+    onStrategyFailureDismiss: () -> Unit,
 ) {
     val globalState = uiState.data.globalState
     Column(
@@ -96,9 +109,18 @@ private fun GlobalStateBanner(
             switchEnabled = uiState.pendingHeatingEnabled == null,
             onEnabledChange = onHeatingEnabledChange
         )
-        uiState.pendingHeatingEnabled?.let { HeatingCommandWait(enabling = it) }
+        uiState.pendingHeatingEnabled?.let { enabling ->
+            CommandWait(text = if (enabling) "Accensione in corso…" else "Spegnimento in corso…")
+        }
         if (globalState.heatingActive == Success(true)) {
-            StrategyRow(strategy = globalState.strategy)
+            StrategyRow(
+                strategy = globalState.strategy,
+                changing = uiState.pendingStrategy != null,
+                onChange = onStrategyChange
+            )
+            if (uiState.failedStrategy != null) {
+                StrategyFailureMessage(onDismiss = onStrategyFailureDismiss)
+            }
         }
         if (uiState.switchOnFailed) {
             SwitchOnFailureMessage(onDismiss = onSwitchOnFailureDismiss)
@@ -155,14 +177,14 @@ private fun HeatingRow(
 }
 
 @Composable
-private fun HeatingCommandWait(enabling: Boolean) {
+private fun CommandWait(text: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
         Text(
-            text = if (enabling) "Accensione in corso…" else "Spegnimento in corso…",
+            text = text,
             style = MaterialTheme.typography.bodyMedium
         )
     }
@@ -235,22 +257,89 @@ private fun HeatingConfirmationDialog(enabled: Boolean, onConfirm: () -> Unit, o
 }
 
 @Composable
-private fun StrategyRow(strategy: FieldResult<String?>) {
-    if (strategy == Success(null)) return
+private fun StrategyRow(strategy: FieldResult<String?>, changing: Boolean, onChange: (HeatingStrategy) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(text = "📋", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = "📋",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.alignByBaseline()
+        )
         when (strategy) {
             is Failure -> FieldWarning(tag = "strategy_warning")
-            is Success -> Text(
-                text = strategy.value.orEmpty(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary
+            is Success -> StrategyChoice(
+                selected = HeatingStrategy.entries.find { it.name == strategy.value },
+                changing = changing,
+                onChange = onChange,
+                modifier = Modifier.alignByBaseline()
             )
         }
     }
+}
+
+@Composable
+private fun StrategyChoice(
+    selected: HeatingStrategy?,
+    changing: Boolean,
+    onChange: (HeatingStrategy) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            StrategyOptions.forEachIndexed { index, strategy ->
+                SegmentedButton(
+                    selected = strategy == selected,
+                    enabled = !changing,
+                    onClick = { if (strategy != selected) onChange(strategy) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = StrategyOptions.size),
+                    label = { StrategyLabel(text = strategy.label()) }
+                )
+            }
+        }
+        if (changing) CommandWait(text = "Cambio in corso…")
+        else Text(text = selected.explanation(), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun StrategyLabel(text: String) {
+    val style = LocalTextStyle.current
+    // With a large system font the name shrinks to stay on one line: wrapping would break the word.
+    Text(
+        text = text,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize)
+    )
+}
+
+@Composable
+private fun StrategyFailureMessage(onDismiss: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        FieldWarning(tag = "strategy_failure_warning")
+        Text(
+            text = "Strategia non modificata",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f)
+        )
+        DismissButton(description = "Chiudi errore di strategia", onClick = onDismiss)
+    }
+}
+
+private fun HeatingStrategy.label() = when (this) {
+    HeatingStrategy.ECONOMY -> "Risparmio"
+    HeatingStrategy.COMFORT -> "Comfort"
+}
+
+private fun HeatingStrategy?.explanation() = when (this) {
+    HeatingStrategy.COMFORT -> "Scalda appena un'area ne ha bisogno"
+    HeatingStrategy.ECONOMY -> "Scalda quando ne hanno bisogno più aree"
+    null -> "Nessuna strategia scelta"
 }
 
 @Composable
@@ -353,6 +442,8 @@ fun HomeContent(
     onHeatingEnabledChange: (Boolean) -> Unit = {},
     onSwitchOnFailureDismiss: () -> Unit = {},
     onSwitchOffWarningDismiss: () -> Unit = {},
+    onStrategyChange: (HeatingStrategy) -> Unit = {},
+    onStrategyFailureDismiss: () -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
         AppHeader()
@@ -387,7 +478,9 @@ fun HomeContent(
                             uiState = uiState,
                             onHeatingEnabledChange = onHeatingEnabledChange,
                             onSwitchOnFailureDismiss = onSwitchOnFailureDismiss,
-                            onSwitchOffWarningDismiss = onSwitchOffWarningDismiss
+                            onSwitchOffWarningDismiss = onSwitchOffWarningDismiss,
+                            onStrategyChange = onStrategyChange,
+                            onStrategyFailureDismiss = onStrategyFailureDismiss
                         )
                     }
                     items(uiState.data.areas, key = { it.id }) { area ->

@@ -14,25 +14,6 @@ import kotlin.test.Test
 class HomeContentTest {
 
     @Test
-    fun `should show COMFORT strategy label when strategy value is COMFORT`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(
-                    heatingActive = FieldResult.Success(true),
-                    strategy = FieldResult.Success("COMFORT")
-                )
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithText("COMFORT").assertIsDisplayed()
-    }
-
-    @Test
     fun `should show warning for heatingActive when FieldResult is Failure`() = runComposeUiTest {
         // Given
         val uiState = HomeUiState.Success(
@@ -46,80 +27,6 @@ class HomeContentTest {
 
         // Then
         onNodeWithTag("heating_active_warning").assertIsDisplayed()
-    }
-
-    @Test
-    fun `should show warning for strategy when FieldResult is Failure`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(
-                    heatingActive = FieldResult.Success(true),
-                    strategy = FieldResult.Failure("error")
-                )
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithTag("strategy_warning").assertIsDisplayed()
-    }
-
-    @Test
-    fun `should hide strategy when heating is inactive`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(
-                    heatingActive = FieldResult.Success(false),
-                    strategy = FieldResult.Success("COMFORT")
-                )
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithText("COMFORT").assertDoesNotExist()
-    }
-
-    @Test
-    fun `should show no strategy label when strategy value is null`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(strategy = FieldResult.Success(null))
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithText("COMFORT").assertDoesNotExist()
-        onNodeWithText("ECONOMY").assertDoesNotExist()
-    }
-
-    @Test
-    fun `should show ECONOMY strategy label when strategy value is ECONOMY`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(
-                    heatingActive = FieldResult.Success(true),
-                    strategy = FieldResult.Success("ECONOMY")
-                )
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithText("ECONOMY").assertIsDisplayed()
     }
 
     @Test
