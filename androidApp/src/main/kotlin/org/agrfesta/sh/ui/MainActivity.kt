@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.lifecycleScope
+import org.agrfesta.sh.ui.api.KtorHeatingApiClient
 import org.agrfesta.sh.ui.api.KtorHomeStreamApiClient
 import org.agrfesta.sh.ui.auth.AuthViewModel
 import org.agrfesta.sh.ui.home.HomeViewModel
@@ -28,11 +29,17 @@ class MainActivity : ComponentActivity() {
         val deps = dependencyFactory?.invoke(applicationContext) ?: AppDependencies(
             tokenRepository = AndroidTokenRepository(applicationContext),
             homeStreamApiClient = KtorHomeStreamApiClient(baseUrl = BuildConfig.BASE_URL),
+            heatingApiClient = KtorHeatingApiClient(baseUrl = BuildConfig.BASE_URL),
         )
 
         val startupViewModel = StartupViewModel(deps.tokenRepository, lifecycleScope)
         val authViewModel = AuthViewModel(deps.tokenRepository, lifecycleScope)
-        val homeViewModel = HomeViewModel(deps.homeStreamApiClient, deps.tokenRepository, lifecycleScope)
+        val homeViewModel = HomeViewModel(
+            deps.homeStreamApiClient,
+            deps.heatingApiClient,
+            deps.tokenRepository,
+            lifecycleScope
+        )
         startupViewModel.checkToken()
 
         setContent {

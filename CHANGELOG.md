@@ -9,12 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Heating switch on the home dashboard: heating can be switched on and off after a
+  confirmation. The switch is blocked while the command is in progress, and a message
+  tells when switching on failed or when some heaters may still be on after switching
+  off, with a retry (#38).
 - Target temperature on the home dashboard: while heating is active, each heated area
   card shows the scheduled temperature next to the measured one (`19.5° → 21.0°`), and
   a warning glyph when the target cannot be retrieved (#40).
 
 ### Changed
 
+- The heating state on the home dashboard is shown by the switch instead of the
+  `ATTIVO` / `INATTIVO` label, and the strategy moved to its own line (#38).
 - Temperatures on the area cards are shown with `°` instead of `°C` (#40).
 
 ## [1.2.0] - 2026-07-13

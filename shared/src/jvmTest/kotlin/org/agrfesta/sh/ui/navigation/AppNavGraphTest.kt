@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.agrfesta.sh.ui.api.HeatingApiClient
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.api.HomeStreamEvent
 import org.agrfesta.sh.ui.auth.AuthViewModel
@@ -27,6 +28,7 @@ class AppNavGraphTest {
     )
     private val homeViewModel = HomeViewModel(
         mockk<HomeStreamApiClient>().also { every { it.streamHome(any()) } returns flow { awaitCancellation() } },
+        mockk<HeatingApiClient>(),
         mockk<TokenRepository>().also { every { it.getToken() } returns "test-token" },
         TestScope(UnconfinedTestDispatcher())
     )
@@ -56,6 +58,7 @@ class AppNavGraphTest {
         every { unauthorizedStreamApiClient.streamHome(any()) } returns flowOf(HomeStreamEvent.Unauthorized)
         val unauthorizedHomeViewModel = HomeViewModel(
             unauthorizedStreamApiClient,
+            mockk<HeatingApiClient>(),
             mockk<TokenRepository>().also { every { it.getToken() } returns "test-token" },
             TestScope(UnconfinedTestDispatcher())
         )

@@ -37,6 +37,7 @@ class MainActivityStartupTest {
             AppDependencies(
                 tokenRepository = FakeTokenRepository(token = null),
                 homeStreamApiClient = fakeApiClient,
+                heatingApiClient = FakeHeatingApiClient(),
             )
         }
 
@@ -53,6 +54,7 @@ class MainActivityStartupTest {
             AppDependencies(
                 tokenRepository = FakeTokenRepository(token = null),
                 homeStreamApiClient = fakeApiClient,
+                heatingApiClient = FakeHeatingApiClient(),
             )
         }
 
@@ -73,6 +75,7 @@ class MainActivityStartupTest {
             AppDependencies(
                 tokenRepository = FakeTokenRepository(token = "test-token"),
                 homeStreamApiClient = fakeApiClient,
+                heatingApiClient = FakeHeatingApiClient(),
             )
         }
 

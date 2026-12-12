@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.agrfesta.sh.ui.api.HeatingApiClient
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.api.HomeStreamEvent
 import org.agrfesta.sh.ui.platform.TokenRepository
@@ -35,7 +36,7 @@ class HomeViewModelConnectStreamTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         every { mockTokenRepository.getToken() } returns "test-token"
-        viewModel = HomeViewModel(mockStreamApiClient, mockTokenRepository, testScope)
+        viewModel = HomeViewModel(mockStreamApiClient, mockk<HeatingApiClient>(), mockTokenRepository, testScope)
     }
 
     @AfterTest

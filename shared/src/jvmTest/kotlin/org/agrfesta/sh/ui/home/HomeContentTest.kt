@@ -123,38 +123,6 @@ class HomeContentTest {
     }
 
     @Test
-    fun `should show heating inactive indicator when heatingActive value is false`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(heatingActive = FieldResult.Success(false))
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithText("INATTIVO").assertIsDisplayed()
-    }
-
-    @Test
-    fun `should show heating active indicator when heatingActive value is true`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(heatingActive = FieldResult.Success(true))
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithText("ATTIVO").assertIsDisplayed()
-    }
-
-    @Test
     fun `should hide humidity section when humidity measurements are null`() = runComposeUiTest {
         // Given
         val uiState = HomeUiState.Success(
