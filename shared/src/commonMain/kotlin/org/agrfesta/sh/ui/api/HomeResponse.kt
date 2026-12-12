@@ -23,6 +23,8 @@ data class GlobalState(
 @Serializable
 data class HeatingMeasurements(
     val currentTemperature: FieldResult<Double?>,
+    // Null when the area has no heater or no temperature setting; a missing key reads the same way.
+    val targetTemperature: FieldResult<Double?> = FieldResult.Success(null),
 )
 
 @Serializable

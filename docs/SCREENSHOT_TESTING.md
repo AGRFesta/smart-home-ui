@@ -47,7 +47,7 @@ assertion lives in the baseline comparison rather than in the test body.
 
 | Test class | Tests |
 |---|---|
-| `HomeContentScreenshotTest` | `homeContent_loading`, `homeContent_error`, `homeContent_reconnecting`, `homeContent_success`, `homeContent_success_withActiveAlerts` |
+| `HomeContentScreenshotTest` | `homeContent_loading`, `homeContent_error`, `homeContent_reconnecting`, `homeContent_success`, `homeContent_success_withActiveAlerts`, `homeContent_targetTemperature_narrowCards`, `homeContent_targetTemperature_narrowCards_largeFont` |
 | `AuthContentScreenshotTest` | `authContent_default`, `authContent_tokenInvalid`, `qrAuthContent` |
 
 The `HomeContent` tests verify in particular that the version footer remains visible above the

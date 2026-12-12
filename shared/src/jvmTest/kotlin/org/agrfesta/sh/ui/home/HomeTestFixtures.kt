@@ -32,7 +32,8 @@ fun anAreaMeasurements(
 
 fun aHeatingMeasurements(
     currentTemperature: FieldResult<Double?> = FieldResult.Success(20.0),
-) = HeatingMeasurements(currentTemperature = currentTemperature)
+    targetTemperature: FieldResult<Double?> = FieldResult.Success(null),
+) = HeatingMeasurements(currentTemperature = currentTemperature, targetTemperature = targetTemperature)
 
 fun aHumidityMeasurements(
     relative: FieldResult<Double?> = FieldResult.Success(0.5),
