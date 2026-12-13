@@ -22,6 +22,7 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class AppNavGraphTest {
 
+    private val noAreaDetail = AreaDetailViewModelFactory { _, _ -> error("No area is opened in these tests") }
     private val authViewModel = AuthViewModel(
         mockk<TokenRepository>(relaxed = true),
         TestScope(UnconfinedTestDispatcher())
@@ -36,7 +37,7 @@ class AppNavGraphTest {
     @Test
     fun `should show home screen when starting on home route`() = runComposeUiTest {
         // When
-        setContent { AppNavGraph(authViewModel = authViewModel, homeViewModel = homeViewModel) }
+        setContent { AppNavGraph(authViewModel = authViewModel, homeViewModel = homeViewModel, areaDetailViewModelFactory = noAreaDetail) }
 
         // Then
         onNodeWithTag("home_loading_indicator").assertIsDisplayed()
@@ -45,7 +46,7 @@ class AppNavGraphTest {
     @Test
     fun `should show auth screen when starting on auth route`() = runComposeUiTest {
         // When
-        setContent { AppNavGraph(startDestination = Routes.AUTH, authViewModel = authViewModel, homeViewModel = homeViewModel) }
+        setContent { AppNavGraph(startDestination = Routes.AUTH, authViewModel = authViewModel, homeViewModel = homeViewModel, areaDetailViewModelFactory = noAreaDetail) }
 
         // Then
         onNodeWithTag("auth_screen").assertIsDisplayed()
@@ -62,7 +63,7 @@ class AppNavGraphTest {
             mockk<TokenRepository>().also { every { it.getToken() } returns "test-token" },
             TestScope(UnconfinedTestDispatcher())
         )
-        setContent { AppNavGraph(authViewModel = authViewModel, homeViewModel = unauthorizedHomeViewModel) }
+        setContent { AppNavGraph(authViewModel = authViewModel, homeViewModel = unauthorizedHomeViewModel, areaDetailViewModelFactory = noAreaDetail) }
 
         // When
         unauthorizedHomeViewModel.connectStream()

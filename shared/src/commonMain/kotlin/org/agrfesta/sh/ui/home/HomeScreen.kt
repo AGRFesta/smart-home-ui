@@ -3,12 +3,11 @@ package org.agrfesta.sh.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -21,7 +20,6 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -45,24 +43,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import org.agrfesta.sh.ui.APP_VERSION
 import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
-import org.agrfesta.sh.ui.api.HeatingMeasurements
 import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.components.AppHeader
-import org.agrfesta.sh.ui.theme.HeatingOrange
-
-// Tight enough to keep two temperatures with two decimals on one line in a 160 dp card.
-private val ArrowSpacing = 2.dp
+import org.agrfesta.sh.ui.components.FieldWarning
+import org.agrfesta.sh.ui.components.HumidityRow
+import org.agrfesta.sh.ui.components.ReconnectingIndicator
+import org.agrfesta.sh.ui.components.TemperatureRow
 
 private val StrategyOptions = listOf(HeatingStrategy.ECONOMY, HeatingStrategy.COMFORT)
 
 @Composable
-fun HomeScreen(viewModel: HomeViewModel) {
+fun HomeScreen(viewModel: HomeViewModel, onAreaClick: (areaId: String) -> Unit = {}) {
     LaunchedEffect(viewModel) {
         viewModel.connectStream()
     }
@@ -75,19 +71,11 @@ fun HomeScreen(viewModel: HomeViewModel) {
                 onSwitchOnFailureDismiss = viewModel::dismissSwitchOnFailure,
                 onSwitchOffWarningDismiss = viewModel::dismissSwitchOffWarning,
                 onStrategyChange = viewModel::setHeatingStrategy,
-                onStrategyFailureDismiss = viewModel::dismissStrategyFailure
+                onStrategyFailureDismiss = viewModel::dismissStrategyFailure,
+                onAreaClick = onAreaClick
             )
         }
     }
-}
-
-@Composable
-private fun FieldWarning(tag: String) {
-    Text(
-        text = "⚠",
-        modifier = Modifier.testTag(tag),
-        color = MaterialTheme.colorScheme.error
-    )
 }
 
 @Composable
@@ -343,52 +331,8 @@ private fun HeatingStrategy?.explanation() = when (this) {
 }
 
 @Composable
-private fun TemperatureRow(heating: HeatingMeasurements, heatingActive: Boolean) {
-    // Arrow and target wrap together when the card is too narrow for both temperatures.
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(ArrowSpacing),
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(text = "🌡", style = MaterialTheme.typography.bodyMedium)
-            when (val currentTemperature = heating.currentTemperature) {
-                is Failure -> FieldWarning(tag = "temperature_warning")
-                is Success -> Text(
-                    text = currentTemperature.value?.let { "$it°" } ?: "─",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-        if (heatingActive && heating.targetTemperature != Success(null)) {
-            TargetTemperature(targetTemperature = heating.targetTemperature)
-        }
-    }
-}
-
-@Composable
-private fun TargetTemperature(targetTemperature: FieldResult<Double?>) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ArrowSpacing)
-    ) {
-        Text(text = "→", style = MaterialTheme.typography.bodyMedium)
-        when (targetTemperature) {
-            is Failure -> FieldWarning(tag = "target_temperature_warning")
-            is Success -> Text(
-                text = "${targetTemperature.value}°",
-                style = MaterialTheme.typography.bodyMedium,
-                color = HeatingOrange
-            )
-        }
-    }
-}
-
-@Composable
-private fun AreaCard(area: Area, heatingActive: Boolean) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+private fun AreaCard(area: Area, heatingActive: Boolean, onClick: () -> Unit) {
+    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -414,21 +358,7 @@ private fun AreaCard(area: Area, heatingActive: Boolean) {
                     }
                 }
             }
-            area.measurements.humidity?.let { humidity ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(text = "💧", style = MaterialTheme.typography.bodyMedium)
-                    when (val relative = humidity.relative) {
-                        is Failure -> FieldWarning(tag = "humidity_warning")
-                        is Success -> Text(
-                            text = if (relative.value != null) "${(relative.value * 100).roundToInt()}%" else "─",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            }
+            area.measurements.humidity?.let { HumidityRow(humidity = it) }
             area.measurements.heating?.let { heating ->
                 TemperatureRow(heating = heating, heatingActive = heatingActive)
             }
@@ -444,15 +374,12 @@ fun HomeContent(
     onSwitchOffWarningDismiss: () -> Unit = {},
     onStrategyChange: (HeatingStrategy) -> Unit = {},
     onStrategyFailureDismiss: () -> Unit = {},
+    onAreaClick: (areaId: String) -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
         AppHeader()
         if (uiState is HomeUiState.Success && uiState.connectionState == ConnectionState.Reconnecting) {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("reconnecting_indicator")
-            )
+            ReconnectingIndicator()
         }
         Box(
             modifier = Modifier
@@ -486,7 +413,8 @@ fun HomeContent(
                     items(uiState.data.areas, key = { it.id }) { area ->
                         AreaCard(
                             area = area,
-                            heatingActive = uiState.data.globalState.heatingActive == Success(true)
+                            heatingActive = uiState.data.globalState.heatingActive == Success(true),
+                            onClick = { onAreaClick(area.id) }
                         )
                     }
                 }

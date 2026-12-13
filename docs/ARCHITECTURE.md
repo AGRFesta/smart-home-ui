@@ -111,7 +111,7 @@ The following are the **only** places where mocks are used in tests:
 | Boundary | Interface location | What crosses it |
 |---|---|---|
 | Smart Home backend API | `api/` | HTTP calls (Ktor or similar) |
-| Platform APIs | `platform/` | Camera, filesystem, OS permissions |
+| Platform APIs | `platform/` | Camera, filesystem, OS permissions, clock |
 | Navigation | `navigation/` | Screen transitions triggered by ViewModel events |
 
 All other collaborators (domain logic, UiState transformations, ViewModel methods) are tested with real implementations.
@@ -218,6 +218,33 @@ owns the deadline.
 
 ---
 
+### Area Detail Flow
+
+```
+User taps an area card in HomeContent
+  │
+  ▼
+AppNavGraph navigates to Routes.AREA_DETAIL ("areas/{areaId}")
+  └── AreaDetailViewModelFactory creates one AreaDetailViewModel per opening
+        ├── values of the area  → taken from HomeViewModel.uiState: no second stream
+        └── AreaApiClient.fetchHeatingSchedule(token, areaId), once per opening
+              ├── Success       → the spans of each day; the one in progress follows WeekClock
+              ├── Unauthorized  → HomeViewModel.rejectToken(), then the Unauthorized Redirect Flow
+              ├── AreaNotFound  → closeEvent: back to Routes.HOME
+              └── error         → ScheduleUiState.Unavailable, with a retry
+```
+
+The ViewModel is held by the back stack entry: it survives the recreation of the activity and ends when the
+user goes back. A stream event without the area emits `closeEvent` too.
+
+The detail also calls `HomeViewModel.connectStream()`: Android can close the app in the background and reopen
+it on the detail, without passing from the dashboard.
+
+`DaySchedule.kt` turns the weekly schedule into the spans of a day, with no Compose or platform dependency.
+Days and times use `Weekday` and `TimeOfDay`, because `java.time` is not available on the minimum Android version.
+
+---
+
 ### Dependency Wiring (entry points)
 
 Both entry points follow the same pattern — they are the only place where concrete implementations are instantiated:
@@ -227,7 +254,10 @@ Both entry points follow the same pattern — they are the only place where conc
 | `TokenRepository` | `AndroidTokenRepository` (EncryptedSharedPreferences) | `DesktopTokenRepository` (`~/.pikesta/token`) |
 | `HomeApiClient` | `KtorHomeApiClient(BuildConfig.BASE_URL)` | `KtorHomeApiClient(BuildConfig.BASE_URL)` |
 | `HeatingApiClient` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` |
+| `AreaApiClient` | `KtorAreaApiClient(BuildConfig.BASE_URL)` | `KtorAreaApiClient(BuildConfig.BASE_URL)` |
+| `WeekClock` | `AndroidWeekClock` | `DesktopWeekClock` |
 | `CoroutineScope` | `viewModelScope` of `RetainedViewModels` | `MainScope()` (via `remember`) |
+| `CoroutineScope` of the area detail | `viewModelScope` of its back stack entry | `viewModelScope` of its back stack entry |
 
 Android recreates the activity on a rotation, and on a change of theme, font size or window size.
 `RetainedViewModels`, an AndroidX `ViewModel`, holds the screen ViewModels so that their state, the stream

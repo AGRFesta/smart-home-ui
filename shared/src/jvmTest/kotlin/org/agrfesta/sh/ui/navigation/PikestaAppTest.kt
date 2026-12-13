@@ -21,6 +21,7 @@ import kotlin.test.Test
 @OptIn(ExperimentalTestApi::class)
 class PikestaAppTest {
 
+    private val noAreaDetail = AreaDetailViewModelFactory { _, _ -> error("No area is opened in these tests") }
     private val authViewModel = AuthViewModel(
         mockk<TokenRepository>(relaxed = true),
         TestScope(UnconfinedTestDispatcher())
@@ -35,7 +36,7 @@ class PikestaAppTest {
     @Test
     fun `should show home screen when startup state is TokenPresent`() = runComposeUiTest {
         // When
-        setContent { PikestaApp(uiState = StartupUiState.TokenPresent, authViewModel = authViewModel, homeViewModel = homeViewModel) }
+        setContent { PikestaApp(uiState = StartupUiState.TokenPresent, authViewModel = authViewModel, homeViewModel = homeViewModel, areaDetailViewModelFactory = noAreaDetail) }
 
         // Then
         onNodeWithTag("home_loading_indicator").assertIsDisplayed()
@@ -44,7 +45,7 @@ class PikestaAppTest {
     @Test
     fun `should show auth screen when startup state is TokenAbsent`() = runComposeUiTest {
         // When
-        setContent { PikestaApp(uiState = StartupUiState.TokenAbsent, authViewModel = authViewModel, homeViewModel = homeViewModel) }
+        setContent { PikestaApp(uiState = StartupUiState.TokenAbsent, authViewModel = authViewModel, homeViewModel = homeViewModel, areaDetailViewModelFactory = noAreaDetail) }
 
         // Then
         onNodeWithTag("auth_screen").assertIsDisplayed()
@@ -53,7 +54,7 @@ class PikestaAppTest {
     @Test
     fun `should show loading indicator when startup state is Loading`() = runComposeUiTest {
         // When
-        setContent { PikestaApp(uiState = StartupUiState.Loading, authViewModel = authViewModel, homeViewModel = homeViewModel) }
+        setContent { PikestaApp(uiState = StartupUiState.Loading, authViewModel = authViewModel, homeViewModel = homeViewModel, areaDetailViewModelFactory = noAreaDetail) }
 
         // Then
         onNodeWithTag("loading_indicator").assertIsDisplayed()

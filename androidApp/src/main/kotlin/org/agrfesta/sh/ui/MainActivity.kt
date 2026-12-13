@@ -10,10 +10,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import org.agrfesta.sh.ui.api.KtorAreaApiClient
 import org.agrfesta.sh.ui.api.KtorHeatingApiClient
 import org.agrfesta.sh.ui.api.KtorHomeStreamApiClient
 import org.agrfesta.sh.ui.navigation.PikestaApp
 import org.agrfesta.sh.ui.platform.AndroidTokenRepository
+import org.agrfesta.sh.ui.platform.AndroidWeekClock
 
 class MainActivity : ComponentActivity() {
 
@@ -34,7 +36,8 @@ class MainActivity : ComponentActivity() {
             PikestaApp(
                 uiState = uiState,
                 authViewModel = retained.authViewModel,
-                homeViewModel = retained.homeViewModel
+                homeViewModel = retained.homeViewModel,
+                areaDetailViewModelFactory = retained.areaDetailViewModelFactory
             )
         }
     }
@@ -43,5 +46,7 @@ class MainActivity : ComponentActivity() {
         tokenRepository = AndroidTokenRepository(applicationContext),
         homeStreamApiClient = KtorHomeStreamApiClient(baseUrl = BuildConfig.BASE_URL),
         heatingApiClient = KtorHeatingApiClient(baseUrl = BuildConfig.BASE_URL),
+        areaApiClient = KtorAreaApiClient(baseUrl = BuildConfig.BASE_URL),
+        weekClock = AndroidWeekClock(),
     )
 }

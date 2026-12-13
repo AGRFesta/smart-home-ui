@@ -5,10 +5,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.kotest.matchers.shouldBe
+import kotlin.test.Test
 import org.agrfesta.sh.ui.APP_VERSION
 import org.agrfesta.sh.ui.api.FieldResult
-import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class HomeContentTest {
@@ -44,7 +46,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("humidity_warning").assertDoesNotExist()
+        onNodeWithTag("humidity_warning", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("─").assertDoesNotExist()
     }
 
@@ -63,7 +65,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("temperature_warning").assertDoesNotExist()
+        onNodeWithTag("temperature_warning", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("─").assertDoesNotExist()
     }
 
@@ -86,7 +88,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("humidity_warning").assertIsDisplayed()
+        onNodeWithTag("humidity_warning", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -174,7 +176,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("temperature_warning").assertIsDisplayed()
+        onNodeWithTag("temperature_warning", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -236,7 +238,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("area_alert_indicator").assertDoesNotExist()
+        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -254,8 +256,8 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("area_alert_indicator").assertIsDisplayed()
-        onNodeWithTag("area_alert_indicator").assertTextEquals("🚨")
+        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertTextEquals("🚨")
     }
 
     @Test
@@ -276,7 +278,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("area_alert_indicator").assertIsDisplayed()
+        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -294,7 +296,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("area_alert_indicator").assertTextEquals("🚨 2")
+        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertTextEquals("🚨 2")
     }
 
     @Test
@@ -319,7 +321,7 @@ class HomeContentTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("area_alerts_warning").assertIsDisplayed()
+        onNodeWithTag("area_alerts_warning", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithText("21.5°").assertIsDisplayed()
     }
 
@@ -438,5 +440,25 @@ class HomeContentTest {
         // Then
         onNodeWithText(errorMessage).assertIsDisplayed()
     }
-}
 
+    @Test
+    fun `should ask to open the area when the user taps its card`() = runComposeUiTest {
+        // Given
+        val uiState = HomeUiState.Success(
+            data = aHomeResponse().copy(
+                areas = listOf(
+                    anArea(id = "kitchen", name = "Cucina"),
+                    anArea(id = "living-room", name = "Soggiorno")
+                )
+            )
+        )
+        val opened = mutableListOf<String>()
+        setContent { HomeContent(uiState = uiState, onAreaClick = { opened += it }) }
+
+        // When
+        onNodeWithText("Soggiorno").performClick()
+
+        // Then
+        opened shouldBe listOf("living-room")
+    }
+}

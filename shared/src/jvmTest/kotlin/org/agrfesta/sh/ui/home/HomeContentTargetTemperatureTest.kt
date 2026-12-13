@@ -29,10 +29,10 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithText("14.0°").assertIsDisplayed()
-        onAllNodesWithText("°", substring = true).assertCountEquals(1)
-        onNodeWithText("→").assertDoesNotExist()
-        onNodeWithText("─").assertDoesNotExist()
+        onNodeWithText("14.0°", useUnmergedTree = true).assertIsDisplayed()
+        onAllNodesWithText("°", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("─", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("⚠").assertDoesNotExist()
     }
 
@@ -49,9 +49,9 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        val measured = onNodeWithText("19.5°").assertIsDisplayed().getBoundsInRoot()
-        val arrow = onNodeWithText("→").assertIsDisplayed().getBoundsInRoot()
-        val target = onNodeWithText("21.0°").assertIsDisplayed().getBoundsInRoot()
+        val measured = onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val arrow = onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val target = onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         withClue("Expected measured temperature, arrow and target from left to right") {
             (measured.right <= arrow.left && arrow.right <= target.left) shouldBe true
         }
@@ -70,9 +70,9 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithText("19.5°").assertIsDisplayed()
-        onNodeWithText("→").assertDoesNotExist()
-        onNodeWithText("21.0°").assertDoesNotExist()
+        onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("21.0°", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -88,9 +88,9 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithText("19.5°").assertIsDisplayed()
-        onNodeWithText("→").assertDoesNotExist()
-        onNodeWithText("21.0°").assertDoesNotExist()
+        onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("21.0°", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -106,9 +106,9 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithText("19.5°").assertIsDisplayed()
-        onNodeWithText("→").assertIsDisplayed()
-        onNodeWithTag("target_temperature_warning").assertIsDisplayed()
+        onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("target_temperature_warning", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -124,8 +124,8 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithText("19.5°").assertIsDisplayed()
-        onNodeWithText("→").assertDoesNotExist()
+        onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("⚠").assertDoesNotExist()
     }
 
@@ -142,9 +142,9 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithTag("temperature_warning").assertIsDisplayed()
-        onNodeWithText("→").assertIsDisplayed()
-        onNodeWithText("21.0°").assertIsDisplayed()
+        onNodeWithTag("temperature_warning", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -160,9 +160,9 @@ class HomeContentTargetTemperatureTest {
         setContent { HomeContent(uiState = uiState) }
 
         // Then
-        onNodeWithText("─").assertIsDisplayed()
-        onNodeWithText("→").assertIsDisplayed()
-        onNodeWithText("21.0°").assertIsDisplayed()
+        onNodeWithText("─", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed()
     }
 }
 

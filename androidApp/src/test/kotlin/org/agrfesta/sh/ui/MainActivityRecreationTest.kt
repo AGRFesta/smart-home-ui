@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import java.time.Duration
 import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.AreaMeasurements
 import org.agrfesta.sh.ui.api.FieldResult
@@ -23,6 +24,9 @@ import org.agrfesta.sh.ui.api.GlobalState
 import org.agrfesta.sh.ui.api.HeatingMeasurements
 import org.agrfesta.sh.ui.api.HomeResponse
 import org.agrfesta.sh.ui.api.SetHeatingEnabledResult
+import org.agrfesta.sh.ui.api.TimeOfDay
+import org.agrfesta.sh.ui.api.Weekday
+import org.agrfesta.sh.ui.platform.WeekMoment
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -30,7 +34,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
 
 /** Android recreates the activity on a rotation, and on a change of theme, font size or window size. */
 @RunWith(AndroidJUnit4::class)
@@ -53,6 +56,8 @@ class MainActivityRecreationTest {
                 tokenRepository = FakeTokenRepository(token = "test-token"),
                 homeStreamApiClient = homeStream,
                 heatingApiClient = heatingApiClient,
+                areaApiClient = FakeAreaApiClient(),
+                weekClock = { WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15)) },
             )
         }
     }
