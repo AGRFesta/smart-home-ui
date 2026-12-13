@@ -1,0 +1,9 @@
+# Line endings are LF everywhere, regardless of each machine's core.autocrlf
+* text=auto eol=lf
+
+# Windows batch scripts need CRLF
+*.bat text eol=crlf
+
+*.png binary
+*.webp binary
+*.jar binary
