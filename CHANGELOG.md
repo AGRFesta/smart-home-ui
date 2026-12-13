@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Area detail: tapping an area card opens its values, the type of each alert, and its weekly heating
+  schedule, with the span in progress highlighted while heating is active. When the schedule cannot be
+  read, the rest of the detail stays visible and the reading can be retried (#42).
 - Heating strategy choice on the home dashboard: while heating is active, the strategy can be
   switched between `Risparmio` and `Comfort`, with a short explanation of the selected one. The
   choice is blocked while the change is in progress, and a message tells when it failed (#39).

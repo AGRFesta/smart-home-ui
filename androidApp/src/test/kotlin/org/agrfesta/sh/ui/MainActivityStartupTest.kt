@@ -9,6 +9,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.kotest.matchers.shouldBe
+import org.agrfesta.sh.ui.api.TimeOfDay
+import org.agrfesta.sh.ui.api.Weekday
+import org.agrfesta.sh.ui.platform.WeekMoment
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +41,8 @@ class MainActivityStartupTest {
                 tokenRepository = FakeTokenRepository(token = null),
                 homeStreamApiClient = fakeApiClient,
                 heatingApiClient = FakeHeatingApiClient(),
+                areaApiClient = FakeAreaApiClient(),
+                weekClock = { WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15)) },
             )
         }
 
@@ -55,6 +60,8 @@ class MainActivityStartupTest {
                 tokenRepository = FakeTokenRepository(token = null),
                 homeStreamApiClient = fakeApiClient,
                 heatingApiClient = FakeHeatingApiClient(),
+                areaApiClient = FakeAreaApiClient(),
+                weekClock = { WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15)) },
             )
         }
 
@@ -76,6 +83,8 @@ class MainActivityStartupTest {
                 tokenRepository = FakeTokenRepository(token = "test-token"),
                 homeStreamApiClient = fakeApiClient,
                 heatingApiClient = FakeHeatingApiClient(),
+                areaApiClient = FakeAreaApiClient(),
+                weekClock = { WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15)) },
             )
         }
 

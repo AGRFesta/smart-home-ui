@@ -2,8 +2,10 @@ package org.agrfesta.sh.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import org.agrfesta.sh.ui.area.AreaDetailViewModel
 import org.agrfesta.sh.ui.auth.AuthViewModel
 import org.agrfesta.sh.ui.home.HomeViewModel
+import org.agrfesta.sh.ui.navigation.AreaDetailViewModelFactory
 import org.agrfesta.sh.ui.startup.StartupViewModel
 
 /**
@@ -19,6 +21,18 @@ class RetainedViewModels(deps: AppDependencies) : ViewModel() {
         deps.tokenRepository,
         viewModelScope
     )
+
+    val areaDetailViewModelFactory = AreaDetailViewModelFactory { areaId, scope ->
+        AreaDetailViewModel(
+            areaId = areaId,
+            homeUiState = homeViewModel.uiState,
+            areaApiClient = deps.areaApiClient,
+            tokenRepository = deps.tokenRepository,
+            clock = deps.weekClock,
+            onTokenRejected = homeViewModel::rejectToken,
+            scope = scope
+        )
+    }
 
     init {
         startupViewModel.checkToken()

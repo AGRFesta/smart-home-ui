@@ -83,7 +83,7 @@ class HomeViewModel(
         if (heatingCommandJob?.isActive == true) return
         heatingCommandJob = scope.launch {
             val token = tokenRepository.getToken()
-                ?: return@launch redirectFromCommand(otherCommandJob = strategyCommandJob)
+                ?: return@launch rejectToken()
             updateSuccess { it.copy(pendingHeatingEnabled = enabled, switchOnFailed = false) }
             when (val result = resultOrNull(HEATING_TIMEOUT) { heatingApiClient.setEnabled(token, enabled) }) {
                 is SetHeatingEnabledResult.Success -> updateSuccess {
@@ -93,7 +93,7 @@ class HomeViewModel(
                         else SwitchOffWarning.HeatersNotConfirmed(result.failedHeaters.size)
                     )
                 }
-                SetHeatingEnabledResult.Unauthorized -> redirectFromCommand(otherCommandJob = strategyCommandJob)
+                SetHeatingEnabledResult.Unauthorized -> rejectToken()
                 null -> updateSuccess {
                     it.copy(
                         pendingHeatingEnabled = null,
@@ -109,13 +109,13 @@ class HomeViewModel(
         if (strategyCommandJob?.isActive == true) return
         strategyCommandJob = scope.launch {
             val token = tokenRepository.getToken()
-                ?: return@launch redirectFromCommand(otherCommandJob = heatingCommandJob)
+                ?: return@launch rejectToken()
             updateSuccess { it.copy(pendingStrategy = strategy, failedStrategy = null) }
             when (val result = resultOrNull(STRATEGY_TIMEOUT) { heatingApiClient.setStrategy(token, strategy) }) {
                 is SetHeatingStrategyResult.Success -> updateSuccess {
                     it.withStrategy(result.strategy).copy(pendingStrategy = null)
                 }
-                SetHeatingStrategyResult.Unauthorized -> redirectFromCommand(otherCommandJob = heatingCommandJob)
+                SetHeatingStrategyResult.Unauthorized -> rejectToken()
                 null -> updateSuccess {
                     it.copy(
                         pendingStrategy = null,
@@ -124,6 +124,16 @@ class HomeViewModel(
                 }
             }
         }
+    }
+
+    /** To call when a request, of this screen or of another one, is answered with `401`. */
+    fun rejectToken() {
+        // A stream or a command still open with the rejected token would redirect a second time,
+        // even after a new login.
+        heatingCommandJob?.cancel()
+        strategyCommandJob?.cancel()
+        streamJob?.cancel()
+        emitUnauthorized()
     }
 
     fun dismissSwitchOnFailure() {
@@ -136,14 +146,6 @@ class HomeViewModel(
 
     fun dismissStrategyFailure() {
         updateSuccess { it.copy(failedStrategy = null) }
-    }
-
-    // A stream or another command still open with the rejected token would redirect a second time,
-    // even after a new login.
-    private suspend fun redirectFromCommand(otherCommandJob: Job?) {
-        otherCommandJob?.cancel()
-        streamJob?.cancel()
-        emitUnauthorized()
     }
 
     /** Returns null when the backend did not confirm the command within the [timeout]. */
@@ -178,9 +180,9 @@ class HomeViewModel(
         delay(RETRY_DELAY_MS)
     }
 
-    private suspend fun emitUnauthorized() {
+    private fun emitUnauthorized() {
         _uiState.value = HomeUiState.Unauthorized
-        _unauthorizedEvent.send(Unit)
+        _unauthorizedEvent.trySend(Unit)
     }
 }
 

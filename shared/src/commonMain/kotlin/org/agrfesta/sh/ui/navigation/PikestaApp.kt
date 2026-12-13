@@ -12,10 +12,22 @@ import org.agrfesta.sh.ui.home.HomeViewModel
 import org.agrfesta.sh.ui.startup.StartupUiState
 
 @Composable
-fun PikestaApp(uiState: StartupUiState, authViewModel: AuthViewModel, homeViewModel: HomeViewModel) {
+fun PikestaApp(
+    uiState: StartupUiState,
+    authViewModel: AuthViewModel,
+    homeViewModel: HomeViewModel,
+    areaDetailViewModelFactory: AreaDetailViewModelFactory,
+) {
+    @Composable
+    fun NavGraph(startDestination: String) = AppNavGraph(
+        startDestination = startDestination,
+        authViewModel = authViewModel,
+        homeViewModel = homeViewModel,
+        areaDetailViewModelFactory = areaDetailViewModelFactory
+    )
     when (uiState) {
-        StartupUiState.TokenPresent -> AppNavGraph(startDestination = Routes.HOME, authViewModel = authViewModel, homeViewModel = homeViewModel)
-        StartupUiState.TokenAbsent -> AppNavGraph(startDestination = Routes.AUTH, authViewModel = authViewModel, homeViewModel = homeViewModel)
+        StartupUiState.TokenPresent -> NavGraph(startDestination = Routes.HOME)
+        StartupUiState.TokenAbsent -> NavGraph(startDestination = Routes.AUTH)
         StartupUiState.Loading -> Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
