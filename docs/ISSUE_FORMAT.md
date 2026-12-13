@@ -38,10 +38,12 @@ longer understood or no longer small, the status returns to `mapping`.
 - **The draft stays as development left it until the review has passed.** The test list and the
   answered questions tell the reviewer what was already decided. The diff never carries the draft, so
   a reviewer session is told its path.
-- **At closing, the draft is translated to English and becomes the GitHub issue text.** The user
-  starts the closing, after the review. The translation uses the vocabulary of the test names and the
-  code. The test list, the answered questions and the discovery markers are removed. A link to another
-  draft becomes its GitHub number (`#36`), because `issues/` does not reach GitHub.
+- **At closing, the English translation replaces the draft, in the same file, and is published as the
+  GitHub issue text.** The user starts the closing, after the review: that request covers the whole
+  step, with no second file and no further approval. The translation uses the vocabulary of the test
+  names and the code. The test list, the answered questions and the discovery markers are removed. A
+  link to another draft becomes its GitHub number (`#36`), because `issues/` does not reach GitHub. The
+  published text leaves out the title, the GitHub number and the status, which GitHub already shows.
 
 ## Nature
 

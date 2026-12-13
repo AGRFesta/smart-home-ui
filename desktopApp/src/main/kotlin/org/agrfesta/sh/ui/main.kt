@@ -7,6 +7,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import kotlinx.coroutines.MainScope
+import org.agrfesta.sh.ui.api.KtorHeatingApiClient
 import org.agrfesta.sh.ui.api.KtorHomeStreamApiClient
 import org.agrfesta.sh.ui.auth.AuthViewModel
 import org.agrfesta.sh.ui.home.HomeViewModel
@@ -21,9 +22,10 @@ fun main() = application {
         DesktopTokenRepository(Path.of(System.getProperty("user.home"), ".pikesta"))
     }
     val homeStreamApiClient = remember { KtorHomeStreamApiClient(baseUrl = BuildConfig.BASE_URL) }
+    val heatingApiClient = remember { KtorHeatingApiClient(baseUrl = BuildConfig.BASE_URL) }
     val startupViewModel = remember { StartupViewModel(tokenRepository, scope) }
     val authViewModel = remember { AuthViewModel(tokenRepository, scope) }
-    val homeViewModel = remember { HomeViewModel(homeStreamApiClient, tokenRepository, scope) }
+    val homeViewModel = remember { HomeViewModel(homeStreamApiClient, heatingApiClient, tokenRepository, scope) }
     startupViewModel.checkToken()
 
     val uiState by startupViewModel.uiState.collectAsState()

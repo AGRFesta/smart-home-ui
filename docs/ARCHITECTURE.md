@@ -123,11 +123,18 @@ All other collaborators (domain logic, UiState transformations, ViewModel method
 ### Startup Flow
 
 ```
-Entry point (MainActivity / main.kt)
-  │
-  ├── creates: TokenRepository, KtorHomeApiClient
-  ├── creates: StartupViewModel, AuthViewModel, HomeViewModel  (manual wiring, no DI framework)
+Android: MainActivity
+  ├── creates: AppDependencies (TokenRepository, API clients)
+  └── retains: RetainedViewModels (AndroidX ViewModel, survives the activity recreation)
+                 ├── creates: StartupViewModel, AuthViewModel, HomeViewModel
+                 └── calls:   startupViewModel.checkToken()
+
+Desktop: main.kt
+  ├── creates: TokenRepository, API clients
+  ├── creates: StartupViewModel, AuthViewModel, HomeViewModel
   └── calls:   startupViewModel.checkToken()
+
+Both, with manual wiring and no DI framework, then observe:
                         │
                         ▼
               StartupUiState (StateFlow)
@@ -153,7 +160,7 @@ User submits token
   ▼
 AuthViewModel.saveToken(token)
   ├── TokenRepository.saveToken(token)   [IO dispatcher]
-  └── emits navigationEvent (SharedFlow)
+  └── emits navigationEvent (Channel: kept until AppNavGraph collects it)
         │
         ▼
 AppNavGraph collects navigationEvent
@@ -173,13 +180,41 @@ HomeViewModel.loadHome()
         └── HomeApiResult.Unauthorized
               │
               ▼
-        HomeViewModel emits unauthorizedEvent (SharedFlow)
+        HomeViewModel emits unauthorizedEvent (Channel: kept until AppNavGraph collects it)
               │
               ▼
         AppNavGraph collects unauthorizedEvent
           ├── tokenInvalid = true
-          └── navigate to Routes.AUTH, popUpTo(HOME) inclusive
+          └── navigate to Routes.AUTH, popUpTo(HOME) inclusive, single top
 ```
+
+---
+
+### Heating Command Flow
+
+```
+User confirms in HomeContent
+  │
+  ▼
+HomeViewModel.setHeatingEnabled(enabled)
+  ├── HomeUiState.Success.pendingHeatingEnabled = enabled   (switch blocked)
+  └── HeatingApiClient.setEnabled(token, enabled)           [gives up after 3 minutes]
+        ├── Success       → heatingActive takes the confirmed value;
+        │                   failedHeaters not empty → switchOffWarning
+        ├── Unauthorized  → stream cancelled, then the Unauthorized Redirect Flow
+        └── error/timeout → switchOnFailed, or switchOffWarning on a switch-off
+```
+
+The stream keeps updating the data while the command is in progress. A stream event replaces the data
+and keeps the outcome of the command, unless the event makes it obsolete.
+
+`HomeViewModel.setHeatingStrategy(strategy)` follows the same flow with its own state (`pendingStrategy`,
+`failedStrategy`) and gives up after 15 seconds, because the backend answers without waiting for an
+evaluation. The two commands can be in progress together; a `401` on one cancels the other.
+
+`KtorHeatingApiClient` uses `defaultCommandHttpClient()`, which has no request timeout: a switch-off can
+take minutes to answer, and the default timeouts of the engines (10–15 seconds) would cut it. The caller
+owns the deadline.
 
 ---
 
@@ -191,7 +226,14 @@ Both entry points follow the same pattern — they are the only place where conc
 |---|---|---|
 | `TokenRepository` | `AndroidTokenRepository` (EncryptedSharedPreferences) | `DesktopTokenRepository` (`~/.pikesta/token`) |
 | `HomeApiClient` | `KtorHomeApiClient(BuildConfig.BASE_URL)` | `KtorHomeApiClient(BuildConfig.BASE_URL)` |
-| `CoroutineScope` | `lifecycleScope` | `MainScope()` (via `remember`) |
+| `HeatingApiClient` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` |
+| `CoroutineScope` | `viewModelScope` of `RetainedViewModels` | `MainScope()` (via `remember`) |
+
+Android recreates the activity on a rotation, and on a change of theme, font size or window size.
+`RetainedViewModels`, an AndroidX `ViewModel`, holds the screen ViewModels so that their state, the stream
+and the commands in progress survive. State that lives in a composable and must survive too uses
+`rememberSaveable`. `HomeScreen` calls `connectStream()` each time it enters the composition: the call does
+nothing while a stream is open.
 
 ---
 

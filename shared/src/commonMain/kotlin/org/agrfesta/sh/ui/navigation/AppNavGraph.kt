@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,7 +21,7 @@ fun AppNavGraph(
     homeViewModel: HomeViewModel,
 ) {
     val navController = rememberNavController()
-    var tokenInvalid by remember { mutableStateOf(false) }
+    var tokenInvalid by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(authViewModel) {
         authViewModel.navigationEvent.collect {
@@ -36,6 +36,8 @@ fun AppNavGraph(
             tokenInvalid = true
             navController.navigate(Routes.AUTH) {
                 popUpTo(Routes.HOME) { inclusive = true }
+                // The token can be rejected twice in a row, by the stream of the recreated screen too.
+                launchSingleTop = true
             }
         }
     }

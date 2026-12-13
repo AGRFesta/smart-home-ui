@@ -2,9 +2,12 @@ package org.agrfesta.sh.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.agrfesta.sh.ui.api.Area
@@ -12,11 +15,13 @@ import org.agrfesta.sh.ui.api.AreaMeasurements
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.GlobalState
 import org.agrfesta.sh.ui.api.HeatingMeasurements
+import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.api.HomeResponse
 import org.agrfesta.sh.ui.api.HumidityMeasurements
 import org.agrfesta.sh.ui.home.ConnectionState
 import org.agrfesta.sh.ui.home.HomeContent
 import org.agrfesta.sh.ui.home.HomeUiState
+import org.agrfesta.sh.ui.home.SwitchOffWarning
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -144,4 +149,136 @@ class HomeContentScreenshotTest {
         }
         onRoot().captureRoboImage()
     }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_targetTemperature_narrowCards() = runComposeUiTest {
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_targetTemperature_narrowCards_largeFont() = runComposeUiTest {
+        setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+                MaterialTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
+            }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_heatingOff() = runComposeUiTest {
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = homeWithHeating(false)) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_switchingOff() = runComposeUiTest {
+        val uiState = homeWithHeating(true).copy(pendingHeatingEnabled = false)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_switchOffIncomplete() = runComposeUiTest {
+        val uiState = homeWithHeating(false)
+            .copy(switchOffWarning = SwitchOffWarning.HeatersNotConfirmed(count = 1))
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_switchOnFailed() = runComposeUiTest {
+        val uiState = homeWithHeating(false).copy(switchOnFailed = true)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_noStrategy() = runComposeUiTest {
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = homeWithHeating(true, strategy = null)) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_changingStrategy() = runComposeUiTest {
+        val uiState = homeWithHeating(true).copy(pendingStrategy = HeatingStrategy.ECONOMY)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_strategyChangeFailed() = runComposeUiTest {
+        val uiState = homeWithHeating(true).copy(failedStrategy = HeatingStrategy.ECONOMY)
+        setContent {
+            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    private fun homeWithHeating(active: Boolean, strategy: String? = "COMFORT") = HomeUiState.Success(
+        data = HomeResponse(
+            globalState = GlobalState(
+                heatingActive = FieldResult.Success(active),
+                strategy = FieldResult.Success(strategy)
+            ),
+            areas = listOf(anArea("Soggiorno", FieldResult.Success(19.5), FieldResult.Success(21.0)))
+        )
+    )
+
+    // On a 360 dp wide screen the grid has two columns of 160 dp, the narrowest card.
+    private val targetTemperatureUiState = HomeUiState.Success(
+        data = HomeResponse(
+            globalState = GlobalState(
+                heatingActive = FieldResult.Success(true),
+                strategy = FieldResult.Success("COMFORT")
+            ),
+            areas = listOf(
+                anArea("Soggiorno", FieldResult.Success(19.53), FieldResult.Success(21.25)),
+                anArea("Cantina", FieldResult.Success(14.0), FieldResult.Success(null)),
+                anArea("Cucina", FieldResult.Success(19.5), FieldResult.Failure("error")),
+                anArea("Camera", FieldResult.Failure("error"), FieldResult.Success(21.0))
+            )
+        )
+    )
+
+    private fun anArea(
+        name: String,
+        currentTemperature: FieldResult<Double?>,
+        targetTemperature: FieldResult<Double?>,
+    ) = Area(
+        id = name,
+        name = name,
+        measurements = AreaMeasurements(
+            heating = HeatingMeasurements(
+                currentTemperature = currentTemperature,
+                targetTemperature = targetTemperature
+            ),
+            humidity = HumidityMeasurements(relative = FieldResult.Success(0.45))
+        )
+    )
 }
