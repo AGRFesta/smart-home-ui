@@ -46,8 +46,8 @@ The project has three distinct test layers. Use the right one for the right scop
 
 **Rule of thumb for test placement:**
 - Logic with no Compose dependency → `commonTest`
-- Composable rendering that does not need a real device → `jvmTest`
-- Android-specific behavior (permissions, intents) → `androidHostTest`
+- ViewModels, composables, navigation → `jvmTest`. No app runs on the JVM target of `shared`: it exists for these tests, which are faster there than on Robolectric
+- Android-specific behavior (permissions, intents) and any code in `androidMain` → `androidHostTest`
 
 ### Test Frameworks & Tools
 

@@ -111,7 +111,8 @@ example, left out explicitly, or written as a question:
 - the failure: no network, `401`, another error status, and what the screen shows afterwards;
 - the partial result: a `FieldResult` failure, a `null` value, an empty list;
 - the concurrent update: a `/home/stream` event that arrives while an action is in progress;
-- the platform: a behaviour that differs between Android and Desktop.
+- the platform: what Android can do to the app, such as a denied permission, a rotation, or the app
+  closed in the background and reopened.
 
 **A purely visual choice is not an example.** Layout, icons, colours and spacing go in the *UI*
 section, and a screenshot test or the user's eye verifies them.

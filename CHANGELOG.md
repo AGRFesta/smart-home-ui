@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The desktop app: Android is now the only one. An installed desktop app receives no more updates, and
+  its saved token stays in `~/.pikesta` until it is deleted by hand (#48).
+
 ## [1.3.1] - 2026-12-14
 
 ### Fixed

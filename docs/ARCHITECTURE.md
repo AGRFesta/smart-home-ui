@@ -2,7 +2,7 @@
 
 ## Principles
 
-1. **Shared-first:** all logic and UI lives in `shared/commonMain`. Code moves to a platform-specific source set only when it must (e.g., Android permissions, desktop file dialogs).
+1. **Shared-first:** all logic and UI lives in `shared/commonMain`. Code moves to `androidMain` only when it must (e.g., permissions, camera, secure storage).
 2. **Stateless composables:** Composables receive state and emit events — they contain no business logic and no direct API calls.
 3. **ViewModel owns state:** each screen has exactly one ViewModel that holds a `StateFlow<UiState>` and is the single source of truth for that screen.
 4. **Depend on interfaces at boundaries:** ViewModels depend on interfaces (`ApiClient`, `Repository`), never on concrete HTTP or storage implementations.
@@ -12,13 +12,13 @@
 ## Module Dependencies
 
 ```
-androidApp  ──┐
-              ├──▶  shared  ──▶  (external libs only)
-desktopApp  ──┘
+androidApp  ──▶  shared  ──▶  (external libs only)
 ```
 
-- `androidApp` and `desktopApp` depend on `shared`. They are thin shells: entry point + dependency wiring only.
-- `shared` has no knowledge of `androidApp` or `desktopApp`.
+- `androidApp` depends on `shared`. It is a thin shell: entry point + dependency wiring only.
+- `shared` has no knowledge of `androidApp`.
+- `shared` has two targets: Android, and a JVM target that **only runs the tests**. `jvmMain` holds just the
+  `actual` declarations this target needs to compile, never production code.
 - No circular dependencies between modules.
 
 ---
@@ -37,7 +37,7 @@ org.agrfesta.sh.ui
 └── theme/              MaterialTheme setup, colors, typography
 ```
 
-Platform-specific implementations (e.g., `api/KtorDeviceApiClient.kt`) live in `androidMain` / `jvmMain` and are injected at the entry point.
+Platform-specific implementations (e.g., `platform/AndroidTokenRepository.kt`) live in `androidMain` and are injected at the entry point.
 
 ---
 
@@ -123,18 +123,13 @@ All other collaborators (domain logic, UiState transformations, ViewModel method
 ### Startup Flow
 
 ```
-Android: MainActivity
+MainActivity
   ├── creates: AppDependencies (TokenRepository, API clients)
   └── retains: RetainedViewModels (AndroidX ViewModel, survives the activity recreation)
                  ├── creates: StartupViewModel, AuthViewModel, HomeViewModel
                  └── calls:   startupViewModel.checkToken()
 
-Desktop: main.kt
-  ├── creates: TokenRepository, API clients
-  ├── creates: StartupViewModel, AuthViewModel, HomeViewModel
-  └── calls:   startupViewModel.checkToken()
-
-Both, with manual wiring and no DI framework, then observe:
+With manual wiring and no DI framework, it then observes:
                         │
                         ▼
               StartupUiState (StateFlow)
@@ -152,10 +147,10 @@ Both, with manual wiring and no DI framework, then observe:
 ```
 AuthScreen
   └── AuthContent (expect/actual — platform-specific)
-        ├── jvmMain:     TextField + Button  (user pastes token)
-        └── androidMain: QR scanner via CameraX + ML Kit
+        ├── androidMain: QR scanner via CameraX + ML Kit
+        └── jvmMain:     only the invalid token message, for the tests
 
-User submits token
+User scans the QR code
   │
   ▼
 AuthViewModel.saveToken(token)
@@ -245,19 +240,19 @@ Days and times use `Weekday` and `TimeOfDay`, because `java.time` is not availab
 
 ---
 
-### Dependency Wiring (entry points)
+### Dependency Wiring (entry point)
 
-Both entry points follow the same pattern — they are the only place where concrete implementations are instantiated:
+The entry point is the only place where concrete implementations are instantiated:
 
-| Artifact | Android | Desktop |
-|---|---|---|
-| `TokenRepository` | `AndroidTokenRepository` (EncryptedSharedPreferences) | `DesktopTokenRepository` (`~/.pikesta/token`) |
-| `HomeApiClient` | `KtorHomeApiClient(BuildConfig.BASE_URL)` | `KtorHomeApiClient(BuildConfig.BASE_URL)` |
-| `HeatingApiClient` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` |
-| `AreaApiClient` | `KtorAreaApiClient(BuildConfig.BASE_URL)` | `KtorAreaApiClient(BuildConfig.BASE_URL)` |
-| `WeekClock` | `AndroidWeekClock` | `DesktopWeekClock` |
-| `CoroutineScope` | `viewModelScope` of `RetainedViewModels` | `MainScope()` (via `remember`) |
-| `CoroutineScope` of the area detail | `viewModelScope` of its back stack entry | `viewModelScope` of its back stack entry |
+| Artifact | Implementation |
+|---|---|
+| `TokenRepository` | `AndroidTokenRepository` (EncryptedSharedPreferences) |
+| `HomeApiClient` | `KtorHomeApiClient(BuildConfig.BASE_URL)` |
+| `HeatingApiClient` | `KtorHeatingApiClient(BuildConfig.BASE_URL)` |
+| `AreaApiClient` | `KtorAreaApiClient(BuildConfig.BASE_URL)` |
+| `WeekClock` | `AndroidWeekClock` |
+| `CoroutineScope` | `viewModelScope` of `RetainedViewModels` |
+| `CoroutineScope` of the area detail | `viewModelScope` of its back stack entry |
 
 Android recreates the activity on a rotation, and on a change of theme, font size or window size.
 `RetainedViewModels`, an AndroidX `ViewModel`, holds the screen ViewModels so that their state, the stream
