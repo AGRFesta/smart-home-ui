@@ -1,13 +1,11 @@
-This is a Kotlin Multiplatform project targeting Android, Desktop (JVM).
+This is a Kotlin Multiplatform project targeting Android. A JVM target exists only to run the tests of the shared code.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
+* [/shared](./shared/src) holds all the logic and the UI.
   It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+  - [commonMain](./shared/src/commonMain/kotlin) is for the production code.
+  - [androidMain](./shared/src/androidMain/kotlin) is for the Android-specific code.
+  - [jvmMain](./shared/src/jvmMain/kotlin) holds only what the JVM target needs to compile and run the tests.
+* [/androidApp](./androidApp/src) is the entry point of the Android application.
 
 ### Developer setup
 
@@ -17,7 +15,7 @@ Before running the app, create a `local.properties` file in the project root (al
 smart_home.base_url=https://<your-server>
 ```
 
-This value is injected at build time into `BuildConfig.BASE_URL` on both Android and Desktop.
+This value is injected at build time into `BuildConfig.BASE_URL`.
 
 ### Environment variables (CI/CD)
 
@@ -33,21 +31,18 @@ In CI environments where `local.properties` is not available, the following envi
 
 `KEYSTORE_PATH` is optional for local/debug builds. If set, all four signing variables must be provided or the build will fail explicitly.
 
-### Running the apps
+### Running the app
 
 Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
 
 - Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
 
 ### Running tests
 
 Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 
 - Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
+- Shared tests on the JVM: `./gradlew :shared:jvmTest`
 
 ---
 

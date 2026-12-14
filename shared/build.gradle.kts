@@ -9,6 +9,7 @@ plugins {
 }
 
 kotlin {
+    // No app runs on this target: it only runs the tests of the shared code.
     jvm()
     
     androidLibrary {
@@ -39,11 +40,6 @@ kotlin {
             implementation(libs.androidx.camera.view)
             implementation(libs.mlkit.barcode.scanning)
             implementation(libs.ktor.client.okhttp)
-        }
-        val jvmMain by getting {
-            dependencies {
-                implementation(libs.ktor.client.cio)
-            }
         }
         commonMain.dependencies {
             implementation(libs.ktor.client.core)

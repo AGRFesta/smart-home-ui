@@ -271,7 +271,7 @@ fun QrAuthContent(
     ) {
         if (tokenInvalid) {
             Text(
-                text = "Token non valido, inseriscine uno nuovo.",
+                text = TOKEN_INVALID_MESSAGE,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("auth_token_invalid_banner")
             )

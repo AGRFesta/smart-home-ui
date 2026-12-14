@@ -1,6 +1,6 @@
 # Smart Home UI
 
-Kotlin Multiplatform application targeting Android and Desktop (JVM) using Compose Multiplatform.
+Kotlin Multiplatform application targeting Android, using Compose Multiplatform. A JVM target exists only to run the tests of the shared code.
 
 ## Development Workflow
 
@@ -14,20 +14,19 @@ This project follows strict TDD. **Read `docs/TDD.md` before writing any test or
 
 **Read `docs/RELEASE.md` before preparing a release.** It lists every file holding the version, the changelog steps, and how the release pipeline is triggered.
 
-**Update `CHANGELOG.md` with every user-facing change.** Add an entry under the `[Unreleased]` section ([Keep a Changelog](https://keepachangelog.com) format: `Added`/`Changed`/`Fixed`). When bumping the version, rename `[Unreleased]` to the new version with the release date and update the compare links at the bottom.
+**Update `CHANGELOG.md` with every user-facing change.** Add an entry under the `[Unreleased]` section ([Keep a Changelog](https://keepachangelog.com) format: `Added`/`Changed`/`Fixed`/`Removed`). When bumping the version, rename `[Unreleased]` to the new version with the release date and update the compare links at the bottom.
 
 ## Module Structure
 
 ```
 shared/          — all shared logic and UI (Compose Multiplatform)
-  commonMain     — production code shared across all platforms
+  commonMain     — production code
   commonTest     — tests runnable on all platforms (pure logic, Compose UI)
   androidMain    — Android-specific platform implementations
-  jvmMain        — Desktop JVM-specific platform implementations
-  jvmTest        — Desktop-only tests (e.g., Compose UI tests via compose-ui-test)
+  jvmMain        — only the `actual` declarations the JVM target needs to compile and test
+  jvmTest        — most tests: ViewModels, screens (compose-ui-test), navigation
   androidHostTest — Android tests running on the host JVM
 androidApp/      — Android application entry point (thin shell, delegates to shared)
-desktopApp/      — Desktop JVM entry point (thin shell, delegates to shared)
 ```
 
 New features go in `shared/commonMain`. Platform-specific code only when unavoidable.
@@ -47,8 +46,8 @@ New features go in `shared/commonMain`. Platform-specific code only when unavoid
 ## Common Commands
 
 ```bash
-# Run desktop app
-./gradlew :desktopApp:run
+# Build the debug APK
+./gradlew :androidApp:assembleDebug
 
 # Run all tests
 ./gradlew :shared:allTests
@@ -57,7 +56,7 @@ New features go in `shared/commonMain`. Platform-specific code only when unavoid
 ./gradlew :shared:jvmTest
 
 # Run Android host tests
-./gradlew :shared:testDebugUnitTest
+./gradlew :shared:testAndroidHostTest
 
 # Verify Android screenshot baselines
 ./gradlew :androidApp:verifyRoborazziDebug

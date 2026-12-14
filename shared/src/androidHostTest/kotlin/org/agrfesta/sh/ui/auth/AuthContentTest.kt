@@ -127,4 +127,42 @@ class AuthContentTest {
         // Then
         settingsOpened shouldBe true
     }
+
+    @Test
+    fun `should display token invalid banner when tokenInvalid is true`() = runComposeUiTest {
+        // Given
+        val tokenInvalid = true
+
+        // When
+        setContent {
+            QrAuthContent(
+                permissionState = CameraPermissionState.Granted,
+                onRequestPermission = {},
+                onTokenSaved = {},
+                tokenInvalid = tokenInvalid
+            )
+        }
+
+        // Then
+        onNodeWithText("Token non valido, inseriscine uno nuovo.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `should not display token invalid banner when tokenInvalid is false`() = runComposeUiTest {
+        // Given
+        val tokenInvalid = false
+
+        // When
+        setContent {
+            QrAuthContent(
+                permissionState = CameraPermissionState.Granted,
+                onRequestPermission = {},
+                onTokenSaved = {},
+                tokenInvalid = tokenInvalid
+            )
+        }
+
+        // Then
+        onNodeWithTag("auth_token_invalid_banner").assertDoesNotExist()
+    }
 }
