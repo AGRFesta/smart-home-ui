@@ -40,7 +40,7 @@ import org.agrfesta.sh.ui.components.HumidityRow
 import org.agrfesta.sh.ui.components.ReconnectingIndicator
 import org.agrfesta.sh.ui.components.TemperatureRow
 import org.agrfesta.sh.ui.home.ConnectionState
-import org.agrfesta.sh.ui.theme.HeatingOrange
+import org.agrfesta.sh.ui.theme.heating
 
 @Composable
 fun AreaDetailScreen(viewModel: AreaDetailViewModel, onBack: () -> Unit) {
@@ -49,10 +49,8 @@ fun AreaDetailScreen(viewModel: AreaDetailViewModel, onBack: () -> Unit) {
         viewModel.closeEvent.collect { onBack() }
     }
     val uiState by viewModel.uiState.collectAsState()
-    MaterialTheme {
-        Surface {
-            AreaDetailContent(uiState = uiState, onBack = onBack, onScheduleRetry = viewModel::retrySchedule)
-        }
+    Surface {
+        AreaDetailContent(uiState = uiState, onBack = onBack, onScheduleRetry = viewModel::retrySchedule)
     }
 }
 
@@ -177,7 +175,7 @@ private fun DayName(text: String) {
 
 @Composable
 private fun SpanRow(span: ScheduleSpan, inProgress: Boolean, modifier: Modifier = Modifier) {
-    val color = if (inProgress) HeatingOrange else Color.Unspecified
+    val color = if (inProgress) MaterialTheme.colorScheme.heating else Color.Unspecified
     Row(
         // One node for a screen reader: the marker, the times and the temperature are read together.
         modifier = modifier.semantics(mergeDescendants = true) { if (inProgress) contentDescription = "In corso" }

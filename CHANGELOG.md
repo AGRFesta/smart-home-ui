@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dark mode: the app is light or dark like the phone, from the first instant of the start (#49).
+
+### Changed
+
+- The app has its own look, black and white with the Outfit font, in place of the default Material one.
+  Orange is reserved for heating and red for problems, and the logo has no white box around it (#49).
+
+### Fixed
+
+- The access screen starts below the status bar: the invalid token message no longer ends up behind the
+  clock (#49).
+
 ### Removed
 
 - The desktop app: Android is now the only one. An installed desktop app receives no more updates, and

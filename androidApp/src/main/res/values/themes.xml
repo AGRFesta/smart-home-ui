@@ -1,0 +1,8 @@
+<resources>
+    <!-- Painted by Android before the first frame: the same backgrounds as PikestaTheme. -->
+    <color name="window_background">#FFFFFF</color>
+
+    <style name="Theme.Pikesta" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>

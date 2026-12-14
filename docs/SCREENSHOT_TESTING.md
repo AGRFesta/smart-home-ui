@@ -43,13 +43,16 @@ Screenshot tests are exempt from the `// Given / // When / // Then` structure ma
 `docs/TDD.md`: they consist of state setup plus a single `captureRoboImage()` call, and the
 assertion lives in the baseline comparison rather than in the test body.
 
+Each screen is wrapped in `PikestaTheme`, as in the app. A `night` qualifier (`port-night-xxhdpi`) captures it
+in dark mode.
+
 ## Covered Screens
 
 | Test class | Tests |
 |---|---|
-| `HomeContentScreenshotTest` | `homeContent_loading`, `homeContent_error`, `homeContent_reconnecting`, `homeContent_success`, `homeContent_success_withActiveAlerts`, `homeContent_targetTemperature_narrowCards`, `homeContent_targetTemperature_narrowCards_largeFont`, `homeContent_heatingOff`, `homeContent_switchingOff`, `homeContent_switchOffIncomplete`, `homeContent_switchOnFailed`, `homeContent_noStrategy`, `homeContent_changingStrategy`, `homeContent_strategyChangeFailed` |
-| `AreaDetailContentScreenshotTest` | `areaDetailContent_schedule`, `areaDetailContent_schedule_largeFont`, `areaDetailContent_heatingOff`, `areaDetailContent_noSchedule`, `areaDetailContent_scheduleLoading`, `areaDetailContent_scheduleUnavailable`, `areaDetailContent_reconnecting` |
-| `AuthContentScreenshotTest` | `authContent_default`, `authContent_tokenInvalid`, `qrAuthContent` |
+| `HomeContentScreenshotTest` | `homeContent_loading`, `homeContent_error`, `homeContent_reconnecting`, `homeContent_success`, `homeContent_success_withActiveAlerts`, `homeContent_targetTemperature_narrowCards`, `homeContent_targetTemperature_narrowCards_largeFont`, `homeContent_heatingOff`, `homeContent_switchingOff`, `homeContent_switchOffIncomplete`, `homeContent_switchOnFailed`, `homeContent_noStrategy`, `homeContent_changingStrategy`, `homeContent_strategyChangeFailed`, `homeContent_dark`, `homeContent_heatingConfirmation`, `homeContent_heatingConfirmation_dark` |
+| `AreaDetailContentScreenshotTest` | `areaDetailContent_schedule`, `areaDetailContent_schedule_largeFont`, `areaDetailContent_schedule_dark`, `areaDetailContent_heatingOff`, `areaDetailContent_noSchedule`, `areaDetailContent_scheduleLoading`, `areaDetailContent_scheduleUnavailable`, `areaDetailContent_reconnecting` |
+| `AuthContentScreenshotTest` | `authContent_default`, `authContent_tokenInvalid`, `authContent_tokenInvalid_dark`, `qrAuthContent`, `qrAuthContent_dark` |
 
 The `HomeContent` tests verify in particular that the version footer remains visible above the
 Android system navigation bar (`navigationBarsPadding()` is applied in `HomeContent`).

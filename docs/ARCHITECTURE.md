@@ -23,6 +23,20 @@ androidApp  ──▶  shared  ──▶  (external libs only)
 
 ---
 
+## Theme
+
+`PikestaApp` applies `PikestaTheme` once, around every screen: light or dark like the phone. Screens read colours
+and text styles only from `MaterialTheme`, and never declare their own. `colorScheme.heating` is reserved for
+heating values, `colorScheme.error` for problems.
+
+The one exception is the QR scanner overlay in `androidMain/.../auth/AuthContent.kt`: its frame and hint stay white
+on a black scrim in both themes, because they are drawn over the camera image, not over the app background.
+
+Android paints the window before the first frame, from `res/values/themes.xml` and `res/values-night/themes.xml`
+of `androidApp`: their `window_background` repeats the background of `theme/Colors.kt`, and the two change together.
+
+---
+
 ## Layer Structure (inside `shared/commonMain`)
 
 ```

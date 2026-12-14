@@ -1,11 +1,13 @@
 package org.agrfesta.sh.ui
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +24,7 @@ import org.agrfesta.sh.ui.home.ConnectionState
 import org.agrfesta.sh.ui.home.HomeContent
 import org.agrfesta.sh.ui.home.HomeUiState
 import org.agrfesta.sh.ui.home.SwitchOffWarning
+import org.agrfesta.sh.ui.theme.PikestaTheme
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -36,7 +39,7 @@ class HomeContentScreenshotTest {
     @Test
     fun homeContent_loading() = runComposeUiTest {
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = HomeUiState.Loading) } }
+            PikestaTheme { Surface { HomeContent(uiState = HomeUiState.Loading) } }
         }
         onRoot().captureRoboImage()
     }
@@ -44,7 +47,7 @@ class HomeContentScreenshotTest {
     @Test
     fun homeContent_error() = runComposeUiTest {
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = HomeUiState.Error("Network error")) } }
+            PikestaTheme { Surface { HomeContent(uiState = HomeUiState.Error("Network error")) } }
         }
         onRoot().captureRoboImage()
     }
@@ -75,7 +78,7 @@ class HomeContentScreenshotTest {
             connectionState = ConnectionState.Reconnecting
         )
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -115,7 +118,7 @@ class HomeContentScreenshotTest {
             )
         )
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -145,7 +148,7 @@ class HomeContentScreenshotTest {
             )
         )
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -154,7 +157,7 @@ class HomeContentScreenshotTest {
     @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
     fun homeContent_targetTemperature_narrowCards() = runComposeUiTest {
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -165,7 +168,7 @@ class HomeContentScreenshotTest {
         setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
-                MaterialTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
+                PikestaTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
             }
         }
         onRoot().captureRoboImage()
@@ -175,7 +178,7 @@ class HomeContentScreenshotTest {
     @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
     fun homeContent_heatingOff() = runComposeUiTest {
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = homeWithHeating(false)) } }
+            PikestaTheme { Surface { HomeContent(uiState = homeWithHeating(false)) } }
         }
         onRoot().captureRoboImage()
     }
@@ -185,7 +188,7 @@ class HomeContentScreenshotTest {
     fun homeContent_switchingOff() = runComposeUiTest {
         val uiState = homeWithHeating(true).copy(pendingHeatingEnabled = false)
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -196,7 +199,7 @@ class HomeContentScreenshotTest {
         val uiState = homeWithHeating(false)
             .copy(switchOffWarning = SwitchOffWarning.HeatersNotConfirmed(count = 1))
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -206,7 +209,7 @@ class HomeContentScreenshotTest {
     fun homeContent_switchOnFailed() = runComposeUiTest {
         val uiState = homeWithHeating(false).copy(switchOnFailed = true)
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -215,7 +218,7 @@ class HomeContentScreenshotTest {
     @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
     fun homeContent_noStrategy() = runComposeUiTest {
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = homeWithHeating(true, strategy = null)) } }
+            PikestaTheme { Surface { HomeContent(uiState = homeWithHeating(true, strategy = null)) } }
         }
         onRoot().captureRoboImage()
     }
@@ -225,7 +228,7 @@ class HomeContentScreenshotTest {
     fun homeContent_changingStrategy() = runComposeUiTest {
         val uiState = homeWithHeating(true).copy(pendingStrategy = HeatingStrategy.ECONOMY)
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -235,9 +238,44 @@ class HomeContentScreenshotTest {
     fun homeContent_strategyChangeFailed() = runComposeUiTest {
         val uiState = homeWithHeating(true).copy(failedStrategy = HeatingStrategy.ECONOMY)
         setContent {
-            MaterialTheme { Surface { HomeContent(uiState = uiState) } }
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
         }
         onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
+    fun homeContent_dark() = runComposeUiTest {
+        val uiState = targetTemperatureUiState.let { home ->
+            val alerts = listOf(
+                FieldResult.Success(listOf("BATTERY_LOW", "UNREACHABLE")),
+                FieldResult.Success(emptyList()),
+                FieldResult.Failure("alert store unavailable"),
+                FieldResult.Success(listOf("BATTERY_LOW"))
+            )
+            val areas = home.data.areas.zip(alerts) { area, activeAlerts -> area.copy(activeAlerts = activeAlerts) }
+            home.copy(data = home.data.copy(areas = areas), connectionState = ConnectionState.Reconnecting)
+        }
+        setContent {
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_heatingConfirmation() = captureHeatingConfirmation()
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
+    fun homeContent_heatingConfirmation_dark() = captureHeatingConfirmation()
+
+    private fun captureHeatingConfirmation() = runComposeUiTest {
+        setContent {
+            PikestaTheme { Surface { HomeContent(uiState = homeWithHeating(true)) } }
+        }
+        onNodeWithTag("heating_switch").performClick()
+        onNode(isDialog()).captureRoboImage()
     }
 
     private fun homeWithHeating(active: Boolean, strategy: String? = "COMFORT") = HomeUiState.Success(
