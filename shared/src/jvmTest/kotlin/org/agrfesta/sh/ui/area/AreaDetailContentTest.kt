@@ -1,13 +1,16 @@
 package org.agrfesta.sh.ui.area
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,7 +18,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
 import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeSingleton
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 import org.agrfesta.sh.ui.api.Area
@@ -29,6 +34,7 @@ import org.agrfesta.sh.ui.home.aHeatingMeasurements
 import org.agrfesta.sh.ui.home.aHumidityMeasurements
 import org.agrfesta.sh.ui.home.anArea
 import org.agrfesta.sh.ui.home.anAreaMeasurements
+import org.agrfesta.sh.ui.theme.PikestaTheme
 
 @OptIn(ExperimentalTestApi::class)
 class AreaDetailContentTest {
@@ -257,6 +263,34 @@ class AreaDetailContentTest {
         // Then
         onNodeWithText("Connection lost").assertIsDisplayed()
         onNodeWithContentDescription("Indietro").assertIsDisplayed()
+    }
+
+    @Test
+    fun `should align the temperatures of the schedule whatever the digits of the times, with a large font`() = runComposeUiTest {
+        // Given
+        // "1" is the narrowest digit of the font, "0" the widest.
+        val schedule = HeatingSchedule(
+            defaultTemperature = 19.0,
+            intervals = listOf(
+                HeatingInterval(19.0, TimeOfDay(11, 11), TimeOfDay(11, 41), listOf(Weekday.SATURDAY)),
+                HeatingInterval(19.0, TimeOfDay(20, 0), TimeOfDay(20, 30), listOf(Weekday.SATURDAY))
+            )
+        ).loadedOnSaturday(inProgressAt = TimeOfDay(11, 11))
+
+        // When
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 2f)) {
+                PikestaTheme { AreaDetailContent(uiState = aDetail(schedule = schedule)) }
+            }
+        }
+
+        // Then
+        val todaysTemperatures = onAllNodes(
+            hasText("19°") and hasParent(hasTestTag("today_span")),
+            useUnmergedTree = true
+        ).fetchSemanticsNodes()
+        todaysTemperatures.size shouldBe 5
+        todaysTemperatures.map { it.positionInRoot.x }.distinct().shouldBeSingleton()
     }
 
     private val aWeekendSchedule = HeatingSchedule(

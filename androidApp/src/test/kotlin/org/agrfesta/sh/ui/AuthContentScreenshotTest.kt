@@ -3,7 +3,6 @@ package org.agrfesta.sh.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.agrfesta.sh.ui.auth.CameraPermissionState
 import org.agrfesta.sh.ui.auth.QrAuthContent
+import org.agrfesta.sh.ui.theme.PikestaTheme
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -28,7 +28,7 @@ class AuthContentScreenshotTest {
     @Test
     fun authContent_default() = runComposeUiTest {
         setContent {
-            MaterialTheme {
+            PikestaTheme {
                 Surface {
                     QrAuthContent(
                         permissionState = CameraPermissionState.Denied,
@@ -42,9 +42,15 @@ class AuthContentScreenshotTest {
     }
 
     @Test
-    fun authContent_tokenInvalid() = runComposeUiTest {
+    fun authContent_tokenInvalid() = captureInvalidToken()
+
+    @Test
+    @Config(qualifiers = "port-night-xxhdpi")
+    fun authContent_tokenInvalid_dark() = captureInvalidToken()
+
+    private fun captureInvalidToken() = runComposeUiTest {
         setContent {
-            MaterialTheme {
+            PikestaTheme {
                 Surface {
                     QrAuthContent(
                         permissionState = CameraPermissionState.Denied,
@@ -59,9 +65,15 @@ class AuthContentScreenshotTest {
     }
 
     @Test
-    fun qrAuthContent() = runComposeUiTest {
+    fun qrAuthContent() = captureCamera()
+
+    @Test
+    @Config(qualifiers = "port-night-xxhdpi")
+    fun qrAuthContent_dark() = captureCamera()
+
+    private fun captureCamera() = runComposeUiTest {
         setContent {
-            MaterialTheme {
+            PikestaTheme {
                 Surface {
                     QrAuthContent(
                         permissionState = CameraPermissionState.Granted,

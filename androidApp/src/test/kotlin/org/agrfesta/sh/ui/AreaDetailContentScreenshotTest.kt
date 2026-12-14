@@ -1,6 +1,5 @@
 package org.agrfesta.sh.ui
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -26,6 +25,7 @@ import org.agrfesta.sh.ui.area.ScheduleUiState
 import org.agrfesta.sh.ui.area.otherDays
 import org.agrfesta.sh.ui.area.spansOf
 import org.agrfesta.sh.ui.home.ConnectionState
+import org.agrfesta.sh.ui.theme.PikestaTheme
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -58,11 +58,15 @@ class AreaDetailContentScreenshotTest {
     @Test
     fun areaDetailContent_reconnecting() = capture(aDetail(connectionState = ConnectionState.Reconnecting))
 
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
+    fun areaDetailContent_schedule_dark() = capture(aDetail())
+
     private fun capture(uiState: AreaDetailUiState, fontScale: Float = 1f) = runComposeUiTest {
         setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
-                MaterialTheme { Surface { AreaDetailContent(uiState = uiState) } }
+                PikestaTheme { Surface { AreaDetailContent(uiState = uiState) } }
             }
         }
         onRoot().captureRoboImage()

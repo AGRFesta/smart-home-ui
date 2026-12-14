@@ -14,7 +14,7 @@ import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
 import org.agrfesta.sh.ui.api.HeatingMeasurements
 import org.agrfesta.sh.ui.api.HumidityMeasurements
-import org.agrfesta.sh.ui.theme.HeatingOrange
+import org.agrfesta.sh.ui.theme.heating
 
 // Tight enough to keep two temperatures with two decimals on one line in a 160 dp card.
 private val ArrowSpacing = 2.dp
@@ -74,7 +74,7 @@ private fun TargetTemperature(targetTemperature: FieldResult<Double?>) {
             is Success -> Text(
                 text = "${targetTemperature.value}°",
                 style = MaterialTheme.typography.bodyMedium,
-                color = HeatingOrange
+                color = MaterialTheme.colorScheme.heating
             )
         }
     }

@@ -19,9 +19,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -63,18 +63,16 @@ fun HomeScreen(viewModel: HomeViewModel, onAreaClick: (areaId: String) -> Unit =
         viewModel.connectStream()
     }
     val uiState by viewModel.uiState.collectAsState()
-    MaterialTheme {
-        Surface {
-            HomeContent(
-                uiState = uiState,
-                onHeatingEnabledChange = viewModel::setHeatingEnabled,
-                onSwitchOnFailureDismiss = viewModel::dismissSwitchOnFailure,
-                onSwitchOffWarningDismiss = viewModel::dismissSwitchOffWarning,
-                onStrategyChange = viewModel::setHeatingStrategy,
-                onStrategyFailureDismiss = viewModel::dismissStrategyFailure,
-                onAreaClick = onAreaClick
-            )
-        }
+    Surface {
+        HomeContent(
+            uiState = uiState,
+            onHeatingEnabledChange = viewModel::setHeatingEnabled,
+            onSwitchOnFailureDismiss = viewModel::dismissSwitchOnFailure,
+            onSwitchOffWarningDismiss = viewModel::dismissSwitchOffWarning,
+            onStrategyChange = viewModel::setHeatingStrategy,
+            onStrategyFailureDismiss = viewModel::dismissStrategyFailure,
+            onAreaClick = onAreaClick
+        )
     }
 }
 
@@ -282,6 +280,10 @@ private fun StrategyChoice(
                     enabled = !changing,
                     onClick = { if (strategy != selected) onChange(strategy) },
                     shape = SegmentedButtonDefaults.itemShape(index = index, count = StrategyOptions.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = MaterialTheme.colorScheme.primary,
+                        activeContentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
                     label = { StrategyLabel(text = strategy.label()) }
                 )
             }
@@ -332,7 +334,7 @@ private fun HeatingStrategy?.explanation() = when (this) {
 
 @Composable
 private fun AreaCard(area: Area, heatingActive: Boolean, onClick: () -> Unit) {
-    ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
