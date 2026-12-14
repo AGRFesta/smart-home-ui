@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The home dashboard no longer fails to load when the backend has no value for a target temperature,
+  a measured temperature, a humidity or the heating strategy. With v1.3.0 one area without a heater
+  was enough to block the app with an `Unexpected JSON token` error.
+
 ## [1.3.0] - 2026-12-14
 
 ### Added

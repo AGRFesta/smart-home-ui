@@ -8,6 +8,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -131,14 +132,7 @@ class KtorHomeStreamApiClientTest {
             """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},""" +
             """"areas":[{"id":"living-room","name":"Soggiorno","measurements":{"heating":{""" +
             """"currentTemperature":{"type":"success","value":19.5},"targetTemperature":{"type":"success","value":21.0}}}}]}"""
-        val mockEngine = MockEngine { _ ->
-            respond(
-                content = "data:$responseJson\n\n",
-                status = HttpStatusCode.OK,
-                headers = headersOf(HttpHeaders.ContentType, "text/event-stream")
-            )
-        }
-        val sut = testClient(mockEngine)
+        val sut = testClient(sseEngine(responseJson))
 
         // When
         val events = mutableListOf<HomeStreamEvent>()
@@ -152,6 +146,84 @@ class KtorHomeStreamApiClientTest {
         event.homeResponse.areas.first().measurements.heating shouldBe HeatingMeasurements(
             currentTemperature = FieldResult.Success(19.5),
             targetTemperature = FieldResult.Success(21.0)
+        )
+    }
+
+    @Test
+    fun `streamHome emits Data event for an area whose target temperature is null`() = runTest {
+        // Given
+        val responseJson =
+            """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},""" +
+            """"areas":[{"id":"hallway","name":"Corridoio","measurements":{"heating":{""" +
+            """"currentTemperature":{"type":"success","value":19.5},"targetTemperature":{"type":"success","value":null}}}}]}"""
+        val sut = testClient(sseEngine(responseJson))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        val data = assertIs<HomeStreamEvent.Data>(event)
+        data.homeResponse.areas.single().measurements.heating shouldBe HeatingMeasurements(
+            currentTemperature = FieldResult.Success(19.5),
+            targetTemperature = FieldResult.Success(null)
+        )
+    }
+
+    @Test
+    fun `streamHome emits Data event for an area whose current temperature is null`() = runTest {
+        // Given
+        val responseJson =
+            """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},""" +
+            """"areas":[{"id":"hallway","name":"Corridoio","measurements":{"heating":{""" +
+            """"currentTemperature":{"type":"success","value":null},"targetTemperature":{"type":"success","value":21.0}}}}]}"""
+        val sut = testClient(sseEngine(responseJson))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        val data = assertIs<HomeStreamEvent.Data>(event)
+        data.homeResponse.areas.single().measurements.heating shouldBe HeatingMeasurements(
+            currentTemperature = FieldResult.Success(null),
+            targetTemperature = FieldResult.Success(21.0)
+        )
+    }
+
+    @Test
+    fun `streamHome emits Data event for an area whose relative humidity is null`() = runTest {
+        // Given
+        val responseJson =
+            """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},""" +
+            """"areas":[{"id":"hallway","name":"Corridoio","measurements":{"humidity":{""" +
+            """"relative":{"type":"success","value":null}}}}]}"""
+        val sut = testClient(sseEngine(responseJson))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        val data = assertIs<HomeStreamEvent.Data>(event)
+        data.homeResponse.areas.single().measurements.humidity shouldBe HumidityMeasurements(
+            relative = FieldResult.Success(null)
+        )
+    }
+
+    @Test
+    fun `streamHome emits Data event for a home whose heating strategy is null`() = runTest {
+        // Given
+        val responseJson =
+            """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":null}},""" +
+            """"areas":[]}"""
+        val sut = testClient(sseEngine(responseJson))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        val data = assertIs<HomeStreamEvent.Data>(event)
+        data.homeResponse.globalState shouldBe GlobalState(
+            heatingActive = FieldResult.Success(true),
+            strategy = FieldResult.Success(null)
         )
     }
 
@@ -223,3 +295,11 @@ private fun testClient(engine: MockEngine) = KtorHomeStreamApiClient(
     baseUrl = "http://test",
     httpClient = HttpClient(engine)
 )
+
+private fun sseEngine(json: String) = MockEngine {
+    respond(
+        content = "data:$json\n\n",
+        status = HttpStatusCode.OK,
+        headers = headersOf(HttpHeaders.ContentType, "text/event-stream")
+    )
+}
