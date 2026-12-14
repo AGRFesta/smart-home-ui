@@ -39,6 +39,16 @@ Commit the updated PNGs under `androidApp/src/test/snapshots/` together with the
 ./gradlew :shared:jvmTest
 ```
 
+Then open the app against the **real backend**, before tagging. The tests replace the backend, so
+only this check shows that the app can read its actual responses:
+
+- The home dashboard loads and shows every area, including one without a heater.
+- The detail of an area opens and shows its heating schedule.
+- Each screen changed by the release works.
+
+`./gradlew :desktopApp:run` is enough for shared code. Use a phone when the release changes
+Android-specific code.
+
 ## 5. Commit and tag
 
 - Commit everything with the message `bump version to vX.Y.Z`.

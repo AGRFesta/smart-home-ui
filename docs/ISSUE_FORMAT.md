@@ -266,7 +266,7 @@ cycle. Development writes it; a draft in refinement has no test list.
 
 | Column | Values |
 |---|---|
-| Origin | An example (`E1`), a combination (`E1+E5`), the whole story (`story`, for the integration test), an API client (`client: <Name>`, for a request or a deserialization with no example behind it), or `UI` (for a screenshot) |
+| Origin | An example (`E1`), a combination (`E1+E5`), the whole story (`story`, for the integration test), an API client (`client: <Name>`, for a request, or for reading an outcome of the *Backend contract*), or `UI` (for a screenshot) |
 | Level | `unit`, `compose-ui` or `integration`, as defined in `TDD.md` § Test Levels; `screenshot`, as defined in [`SCREENSHOT_TESTING.md`](SCREENSHOT_TESTING.md) |
 | Kind | `driving`: expected to fail first, and its failure justifies the next production change. `verification (from …)`: expected to pass once the listed tests are green |
 | Status | `todo`, `done`, or `blocked: Q<n>` |
@@ -275,6 +275,12 @@ Each example is tested once per aspect, at the level that owns it. An example th
 a request splits into a `compose-ui` test (the tap triggers the event) and a `unit` test (the event
 sends the request and changes the state). A `screenshot` test is always a verification: its baseline
 is recorded from the finished UI, so it never fails first.
+
+**Each outcome in the *Backend contract* table has a `unit` test on the API client, starting from the
+raw response.** This covers every status and every form of a field: a value, `null`, a `FieldResult`
+failure, a missing key. A `compose-ui` test of the same outcome does not replace it: that test starts
+from an object already built, so it stays green even when the client cannot read the JSON (in v1.3.0 a
+`null` target temperature was tested only in the UI, and blocked the dashboard).
 
 ### Refactoring template
 
