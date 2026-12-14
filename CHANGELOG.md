@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-14
+
 ### Fixed
 
 - The home dashboard no longer fails to load when the backend has no value for a target temperature,
@@ -122,7 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App version and API version shown in the home screen footer (#8).
 - Android release pipeline via GitHub Actions (#10).
 
-[unreleased]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.0...HEAD
+[unreleased]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/AGRFesta/smart-home-ui/compare/v1.1.1...v1.1.2
