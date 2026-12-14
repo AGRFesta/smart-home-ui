@@ -31,8 +31,10 @@ longer understood or no longer small, the status returns to `mapping`.
   that churn stays local.
 - **A GitHub stub is opened once the user agrees on the draft's title.** It carries the title and one
   line, and it gives the issue its number for branches and commits. The draft records the number in
-  its header and becomes `ISSUE-<N>-<kebab-case-name>.md`; every draft that links it follows the new
-  name.
+  its header and becomes `ISSUE-<N>-<kebab-case-name>.md`.
+- **A draft refers to another issue by its GitHub number (`#36`), never by a file name**, because
+  `issues/` does not reach GitHub. Until the other issue has its number, the draft uses its title; every
+  draft that names it gets the number when the stub is opened.
 - **A draft is written in Italian.** Code identifiers stay in English (`failedHeaters`,
   `HomeUiState`), and so do the section headings and the `Given` / `When` / `Then` keywords.
 - **The draft stays as development left it until the review has passed.** The test list and the
@@ -41,8 +43,7 @@ longer understood or no longer small, the status returns to `mapping`.
 - **At closing, the English translation replaces the draft, in the same file, and is published as the
   GitHub issue text.** The user starts the closing, after the review: that request covers the whole
   step, with no second file and no further approval. The translation uses the vocabulary of the test
-  names and the code. The test list, the answered questions and the discovery markers are removed. A
-  link to another draft becomes its GitHub number (`#36`), because `issues/` does not reach GitHub. The
+  names and the code. The test list, the answered questions and the discovery markers are removed. The
   published text leaves out the title, the GitHub number and the status, which GitHub already shows.
 
 ## Nature
@@ -151,7 +152,7 @@ conditions:
 <Why this issue exists and what the user sees today. Short prose.>
 
 ## Depends on
-- `ISSUE-<name>.md` (#<N>): <what this issue needs from it>
+- #<N>: <what this issue needs from it>
 <or: None.>
 
 ## 🟨 Story
@@ -189,7 +190,7 @@ Backend version: <minimum version, e.g. v1.5.0> · Docs: `docs/api/<resource>.md
 Italian texts shown to the user.>
 
 ## Out of scope
-- <what this issue deliberately does not do> (→ `ISSUE-<name>.md` when it became a new story)
+- <what this issue deliberately does not do> (→ #<N> when it became a new story)
 
 ## Known limits
 - <a behaviour the story accepts and does not fix, with its consequence for the user>
@@ -221,7 +222,7 @@ Italian texts shown to the user.>
 - **Backend contract**: the endpoints the issue uses and the outcomes the app tells apart. The backend
   documentation owns the shape of requests and responses: the issue does not copy it.
 - **UI**: what the screen looks like. The behaviour behind each state lives in the rules.
-- **Out of scope**: what the issue deliberately leaves out, with a link to the draft that took it.
+- **Out of scope**: what the issue deliberately leaves out, with the number of the issue that took it.
 - **Known limits**: a behaviour the story accepts without fixing it, stated by its effect on the user.
 
 ### Reading the backend contract
