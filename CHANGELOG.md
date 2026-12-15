@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-15
+
 ### Added
 
 - Dark mode: the app is light or dark like the phone, from the first instant of the start (#49).
@@ -163,7 +165,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App version and API version shown in the home screen footer (#8).
 - Android release pipeline via GitHub Actions (#10).
 
-[unreleased]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.1...HEAD
+[unreleased]: https://github.com/AGRFesta/smart-home-ui/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.1.2...v1.2.0
