@@ -1,16 +1,27 @@
 package org.agrfesta.sh.ui.home
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import io.kotest.assertions.withClue
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
+import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingStrategy
@@ -61,6 +72,55 @@ class HomeContentHeatingStrategyTest {
         onNodeWithText("Risparmio").assertIsDisplayed().assertIsNotSelected()
         onNodeWithText("Comfort").assertIsDisplayed().assertIsNotSelected()
         onNodeWithText("Nessuna strategia scelta").assertIsDisplayed()
+    }
+
+    @Test
+    fun `should give each strategy a touch area at least 48 dp tall`() = runComposeUiTest {
+        // Given
+        val uiState = homeWithStrategy(FieldResult.Success("COMFORT"))
+
+        // When
+        setContent { HomeContent(uiState = uiState) }
+
+        // Then
+        onNodeWithText("Risparmio").assertHeightIsAtLeast(48.dp)
+        onNodeWithText("Comfort").assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `should underline the chosen strategy right below its text`() = runComposeUiTest {
+        // Given
+        val uiState = homeWithStrategy(FieldResult.Success("COMFORT"))
+
+        // When
+        setContent { HomeContent(uiState = uiState) }
+
+        // Then
+        val text = onNodeWithText("Comfort", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val underline = onNodeWithTag("strategy_underline", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        withClue("gap between the text and its underline") {
+            (underline.top - text.bottom) shouldBeGreaterThanOrEqualTo 0.dp
+            (underline.top - text.bottom) shouldBeLessThanOrEqualTo 4.dp
+        }
+        withClue("underline as wide as the text") {
+            underline.left shouldBe text.left
+            underline.right shouldBe text.right
+        }
+    }
+
+    @Test
+    fun `should present the strategies to a screen reader as one choice among radio buttons`() = runComposeUiTest {
+        // Given
+        val uiState = homeWithStrategy(FieldResult.Success("COMFORT"))
+
+        // When
+        setContent { HomeContent(uiState = uiState) }
+
+        // Then
+        val radioButtonInGroup = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and
+            hasParent(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
+        onNodeWithText("Risparmio").assert(radioButtonInGroup)
+        onNodeWithText("Comfort").assert(radioButtonInGroup)
     }
 
     @Test

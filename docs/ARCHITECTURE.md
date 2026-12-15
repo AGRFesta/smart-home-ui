@@ -41,10 +41,10 @@ Icons are Material Symbols, rounded outline, copied as vector files into `compos
 license in `composeResources/files`). The screens draw them with `components/TextIcon`: as tall as a line of the
 text next to them, so they grow with the system font, and in its colour: the caller passes that text's style. No
 emoji or text character stands for an icon. Two characters stay text, because they are not icons: `─` in place of an
-absent measurement, and the `→` before the target temperature, until the new card layout removes it.
+absent measurement, and the `→` before the target temperature in the area detail, until its new layout (#52) removes it.
 
 An icon says nothing to a screen reader by default. It gets a name only when no text next to it says the same: the
-value missing behind `FieldWarning`, the number of alerts on a card, a button with only an icon. A measurement is read
+value missing behind `FieldWarning`, the number of alerts on an area row, a button with only an icon. A measurement is read
 with its name (`Umidità 45%`), and tests look for these names with `hasContentDescription`.
 
 ---
@@ -242,7 +242,7 @@ owns the deadline.
 ### Area Detail Flow
 
 ```
-User taps an area card in HomeContent
+User taps an area row in HomeContent
   │
   ▼
 AppNavGraph navigates to Routes.AREA_DETAIL ("areas/{areaId}")

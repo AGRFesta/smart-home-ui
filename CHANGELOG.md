@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A screen reader names what the icons show: the number of alerts of an area (`2 allerte`), the value that is not
   available (`Umidità non disponibile`), and each measurement with its name (`Temperatura 19.5°`, `Umidità assente`).
   The arrow before the target temperature is no longer read (#50).
+- The dashboard shows the areas as a list in place of cards: the temperature is the largest text, and the target
+  stands in its own column, in orange only while the area is below it. A large system font or a long name no
+  longer cuts a value. On a wide screen the list stays one column, at most 600 dp wide. The strategies are two
+  texts, the chosen one underlined, that a screen reader reads as a choice of one, and with a large system font
+  both shrink by the same amount. A screen reader reads each area as a button. The `Riscaldamento` title is
+  larger, and the logo and the version at the bottom are aligned to the left (#51).
 
 ### Fixed
 

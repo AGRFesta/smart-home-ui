@@ -60,6 +60,26 @@ class AreaDetailContentTest {
     }
 
     @Test
+    fun `should show the arrow before the target without reading it`() = runComposeUiTest {
+        // Given
+        val area = anArea(
+            measurements = anAreaMeasurements(
+                heating = aHeatingMeasurements(
+                    currentTemperature = FieldResult.Success(19.5),
+                    targetTemperature = FieldResult.Success(21.0)
+                )
+            )
+        )
+
+        // When
+        setContent { AreaDetailContent(uiState = aDetail(area = area, heatingActive = FieldResult.Success(true))) }
+
+        // Then
+        onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed()
+        onAllNodes(hasText("→", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size shouldBe 0
+    }
+
+    @Test
     fun `should name each alert by its text alone, and nothing when there is none`() = runComposeUiTest {
         // Given
         val cases = listOf(

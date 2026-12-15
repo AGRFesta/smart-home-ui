@@ -1,5 +1,7 @@
 package org.agrfesta.sh.ui.home
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -26,6 +29,7 @@ import org.agrfesta.sh.ui.api.HomeStreamEvent
 import org.agrfesta.sh.ui.api.SetHeatingEnabledResult
 import org.agrfesta.sh.ui.api.SetHeatingStrategyResult
 import org.agrfesta.sh.ui.platform.TokenRepository
+import org.agrfesta.sh.ui.theme.heating
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -70,6 +74,54 @@ class HomeScreenIntegrationTest {
         // Then
         onNodeWithText("19.5°").assertIsDisplayed()
         onNodeWithText("21.0°").assertIsDisplayed()
+    }
+
+    @Test
+    fun `should stop highlighting the target when the stream reports that the area reached it`() = runComposeUiTest {
+        // Given
+        val belowTarget = aHomeResponse().copy(
+            globalState = aGlobalState(heatingActive = FieldResult.Success(true)),
+            areas = listOf(
+                anArea(
+                    name = "Soggiorno",
+                    measurements = anAreaMeasurements(
+                        heating = aHeatingMeasurements(
+                            currentTemperature = FieldResult.Success(20.5),
+                            targetTemperature = FieldResult.Success(21.0)
+                        )
+                    )
+                )
+            )
+        )
+        val stream = MutableStateFlow<HomeStreamEvent>(HomeStreamEvent.Data(belowTarget))
+        every { homeStreamApiClient.streamHome("test-token") } returns stream
+        lateinit var colors: ColorScheme
+        setContent {
+            colors = MaterialTheme.colorScheme
+            HomeScreen(viewModel = viewModel)
+        }
+        onNodeWithContentDescription("Obiettivo 21.0°", useUnmergedTree = true).textColor() shouldBe colors.heating
+
+        // When
+        stream.value = HomeStreamEvent.Data(
+            belowTarget.copy(
+                areas = belowTarget.areas.map { area ->
+                    area.copy(
+                        measurements = area.measurements.copy(
+                            heating = aHeatingMeasurements(
+                                currentTemperature = FieldResult.Success(21.0),
+                                targetTemperature = FieldResult.Success(21.0)
+                            )
+                        )
+                    )
+                }
+            )
+        )
+
+        // Then
+        onNodeWithContentDescription("Temperatura 21.0°", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithContentDescription("Obiettivo 21.0°", useUnmergedTree = true).textColor() shouldBe
+            colors.onSurfaceVariant
     }
 
     @Test
