@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   texts, the chosen one underlined, that a screen reader reads as a choice of one, and with a large system font
   both shrink by the same amount. A screen reader reads each area as a button. The `Riscaldamento` title is
   larger, and the logo and the version at the bottom are aligned to the left (#51).
+- The area detail shows the heating schedule as a timeline: a bar for today, from 00:00 to 24:00, with a marker at
+  the current time and the spans listed below it, and one row for each other day, with a smaller bar, that opens its
+  spans with a tap, one day at a time; an open day stays open when the phone is rotated. Each span is a grey that is
+  darker (lighter in dark mode) the warmer the span, and the span in progress says `in corso` in place of `▶`. The
+  measured temperature is the largest text, and next to the target the detail tells until when it lasts
+  (`fino alle 11:00`, `fino a domani alle 08:30`, `fino a venerdì alle 23:00`) while heating is active and the target
+  is the one of the schedule. The arrow before the target is gone. A screen reader reads each day with its state and
+  its action ("Domenica, chiuso, tocca due volte per aprire"), and nothing of the bars (#52).
 
 ### Fixed
 

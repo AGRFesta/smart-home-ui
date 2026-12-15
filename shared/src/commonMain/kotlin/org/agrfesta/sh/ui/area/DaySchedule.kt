@@ -40,7 +40,7 @@ private fun HeatingSchedule.nightContinuingInto(day: Weekday) = intervals
 
 private fun HeatingInterval.crossesMidnight() = endTime < startTime
 
-private fun Weekday.plusDays(days: Int) = Weekday.entries[(ordinal + days) % 7]
+internal fun Weekday.plusDays(days: Int) = Weekday.entries[(ordinal + days) % 7]
 
 /** The other six days of the week, starting from the day after this one. */
 fun Weekday.otherDays(): List<Weekday> = (1..6).map { plusDays(it) }

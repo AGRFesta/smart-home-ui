@@ -5,9 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
@@ -19,8 +24,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeSingleton
+import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 import org.agrfesta.sh.ui.api.Area
@@ -60,23 +67,46 @@ class AreaDetailContentTest {
     }
 
     @Test
-    fun `should show the arrow before the target without reading it`() = runComposeUiTest {
+    fun `should tell until when the target lasts, from today`() = runComposeUiTest {
         // Given
-        val area = anArea(
-            measurements = anAreaMeasurements(
-                heating = aHeatingMeasurements(
-                    currentTemperature = FieldResult.Success(19.5),
-                    targetTemperature = FieldResult.Success(21.0)
-                )
-            )
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(9, 15))
+        val cases = listOf(
+            ScheduleChange(daysAhead = 0, time = TimeOfDay(11, 0)) to listOf("fino alle 11:00"),
+            ScheduleChange(daysAhead = 1, time = TimeOfDay(8, 30)) to listOf("fino a domani alle 08:30"),
+            ScheduleChange(daysAhead = 6, time = TimeOfDay(23, 0)) to listOf("fino a venerdì alle 23:00"),
+            ScheduleChange(daysAhead = 7, time = TimeOfDay(8, 30)) to listOf("fino a sabato prossimo alle 08:30"),
+            null to emptyList()
         )
+        var uiState by mutableStateOf(aDetail())
+        setContent { AreaDetailContent(uiState = uiState) }
+
+        cases.forEach { (targetUntil, expectedTexts) ->
+            withClue(targetUntil) {
+                // When
+                uiState = aDetail(schedule = schedule, targetUntil = targetUntil)
+                waitForIdle()
+
+                // Then
+                onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed()
+                onAllNodes(hasText("fino a", substring = true)).texts() shouldBe expectedTexts
+            }
+        }
+    }
+
+    @Test
+    fun `should say next Sunday in the feminine`() = runComposeUiTest {
+        // Given
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SUNDAY, at = TimeOfDay(12, 0))
 
         // When
-        setContent { AreaDetailContent(uiState = aDetail(area = area, heatingActive = FieldResult.Success(true))) }
+        setContent {
+            AreaDetailContent(
+                uiState = aDetail(schedule = schedule, targetUntil = ScheduleChange(daysAhead = 7, time = TimeOfDay(8, 30)))
+            )
+        }
 
         // Then
-        onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed()
-        onAllNodes(hasText("→", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size shouldBe 0
+        onNodeWithText("fino a domenica prossima alle 08:30").assertIsDisplayed()
     }
 
     @Test
@@ -114,7 +144,7 @@ class AreaDetailContentTest {
     @Test
     fun `should show the spans of today, and which one is in progress`() = runComposeUiTest {
         // Given
-        val schedule = aWeekendSchedule.loadedOnSaturday(inProgressAt = TimeOfDay(9, 15))
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(9, 15))
 
         // When
         setContent { AreaDetailContent(uiState = aDetail(schedule = schedule)) }
@@ -124,16 +154,16 @@ class AreaDetailContentTest {
         onAllNodes(hasTestTag("today_span")).texts() shouldBe listOf(
             "00:00 – 07:00 17°",
             "07:00 – 08:30 19°",
-            "08:30 – 11:00 21.5°",
+            "08:30 – 11:00, in corso 21.5°",
             "11:00 – 24:00 19°"
         )
-        onAllNodes(hasContentDescription("In corso")).texts() shouldBe listOf("08:30 – 11:00 21.5°")
+        onAllNodes(hasText("in corso", substring = true)).texts() shouldBe listOf("08:30 – 11:00, in corso 21.5°")
     }
 
     @Test
-    fun `should list the other six days below today, without a span in progress`() = runComposeUiTest {
+    fun `should list the other six days below today, and open their spans one day at a time`() = runComposeUiTest {
         // Given
-        val schedule = aWeekendSchedule.loadedOnSaturday(inProgressAt = TimeOfDay(9, 15))
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(9, 15))
 
         // When
         setContent { AreaDetailContent(uiState = aDetail(schedule = schedule)) }
@@ -141,22 +171,134 @@ class AreaDetailContentTest {
         // Then
         onAllNodes(hasTestTag("day_name")).texts() shouldBe
             listOf("Oggi, sabato", "Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì")
-        onAllNodes(hasTestTag("other_day_span")).texts().take(4) shouldBe listOf(
+        onAllNodes(hasTestTag("today_span")).texts().size shouldBe 4
+        onAllNodes(hasTestTag("other_day_span")).texts() shouldBe emptyList()
+
+        // When
+        onNodeWithText("Domenica").performClick()
+
+        // Then
+        onAllNodes(hasTestTag("other_day_span")).texts() shouldBe listOf(
             "00:00 – 08:30 19°",
             "08:30 – 11:00 21.5°",
-            "11:00 – 24:00 19°",
-            "00:00 – 24:00 19°"
+            "11:00 – 24:00 19°"
         )
-        onAllNodes(hasTestTag("other_day_span") and hasContentDescription("In corso")).texts() shouldBe emptyList()
+
+        // When
+        onNodeWithText("Lunedì").performClick()
+
+        // Then
+        onAllNodes(hasTestTag("other_day_span")).texts() shouldBe listOf("00:00 – 24:00 19°")
+
+        // When
+        onNodeWithText("Lunedì").performClick()
+
+        // Then
+        onAllNodes(hasTestTag("other_day_span")).texts() shouldBe emptyList()
+    }
+
+    @Test
+    fun `should keep another day open at midnight, and close the day that becomes today`() = runComposeUiTest {
+        // Given
+        var uiState by mutableStateOf(aDetail(schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(23, 59))))
+        setContent { AreaDetailContent(uiState = uiState) }
+        onNodeWithText("Lunedì").performClick()
+
+        // When
+        uiState = aDetail(schedule = aWeekendSchedule.loadedOn(Weekday.SUNDAY, at = TimeOfDay(0, 0)))
+
+        // Then
+        onAllNodes(hasTestTag("other_day_span")).texts() shouldBe listOf("00:00 – 24:00 19°")
+
+        // Given
+        uiState = aDetail(schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(23, 59)))
+        onNodeWithText("Domenica").performClick()
+
+        // When
+        uiState = aDetail(schedule = aWeekendSchedule.loadedOn(Weekday.SUNDAY, at = TimeOfDay(0, 0)))
+
+        // Then
+        onAllNodes(hasTestTag("other_day_span")).texts() shouldBe emptyList()
+
+        // When
+        uiState = aDetail(schedule = aWeekendSchedule.loadedOn(Weekday.MONDAY, at = TimeOfDay(0, 0)))
+
+        // Then
+        onAllNodes(hasTestTag("other_day_span")).texts() shouldBe emptyList()
+    }
+
+    @Test
+    fun `should mark the time on the bar of today, even with heating off`() = runComposeUiTest {
+        // Given
+        val cases = listOf(TimeOfDay(0, 0) to 0f, TimeOfDay(12, 0) to 0.5f, TimeOfDay(18, 0) to 0.75f)
+        var uiState by mutableStateOf(aDetail())
+        setContent { AreaDetailContent(uiState = uiState) }
+
+        cases.forEach { (now, expectedPlace) ->
+            withClue(now) {
+                // When
+                uiState = aDetail(
+                    heatingActive = FieldResult.Success(false),
+                    schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = now)
+                )
+                waitForIdle()
+
+                // Then
+                val bar = onNodeWithTag("today_bar", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val marker = onNodeWithTag("now_marker", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                (marker.center.x - bar.left) / bar.width shouldBe (expectedPlace plusOrMinus 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun `should read a day as a button with its name, its state and its action, and nothing of its bar`() = runComposeUiTest {
+        // Given
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(9, 15))
+        setContent { AreaDetailContent(uiState = aDetail(schedule = schedule)) }
+
+        // When
+        val closed = onNodeWithText("Domenica").fetchSemanticsNode().config
+
+        // Then
+        closed[SemanticsProperties.Text].map { it.text } shouldBe listOf("Domenica")
+        closed.getOrNull(SemanticsProperties.ContentDescription) shouldBe null
+        closed.getOrNull(SemanticsProperties.Role) shouldBe Role.Button
+        closed[SemanticsProperties.StateDescription] shouldBe "chiuso"
+        closed[SemanticsActions.OnClick].label shouldBe "aprire"
+
+        // When
+        onNodeWithText("Domenica").performClick()
+        val open = onNodeWithText("Domenica").fetchSemanticsNode().config
+
+        // Then
+        open[SemanticsProperties.StateDescription] shouldBe "aperto"
+        open[SemanticsActions.OnClick].label shouldBe "chiudere"
+    }
+
+    @Test
+    fun `should let the user tap a day on a row at least 48 dp high, even with a small font`() = runComposeUiTest {
+        // Given
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(9, 15))
+
+        // When
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 0.85f)) {
+                PikestaTheme { AreaDetailContent(uiState = aDetail(schedule = schedule)) }
+            }
+        }
+
+        // Then
+        onNodeWithText("Domenica").assertHeightIsAtLeast(48.dp).assertHasClickAction()
     }
 
     @Test
     fun `should mark the span in progress only while heating is active, and tell when it is off`() = runComposeUiTest {
         // Given
-        val schedule = aWeekendSchedule.loadedOnSaturday(inProgressAt = TimeOfDay(9, 15))
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(9, 15))
         val note = "Riscaldamento spento: il programma non è in funzione"
         val cases = listOf(
-            Triple(FieldResult.Success(true), listOf("08:30 – 11:00 21.5°"), emptyList<String>()),
+            Triple(FieldResult.Success(true), listOf("08:30 – 11:00, in corso 21.5°"), emptyList<String>()),
             Triple(FieldResult.Success(false), emptyList<String>(), listOf(note)),
             Triple(FieldResult.Failure("error"), emptyList<String>(), emptyList<String>())
         )
@@ -171,7 +313,7 @@ class AreaDetailContentTest {
 
                 // Then
                 onAllNodes(hasTestTag("today_span")).texts().size shouldBe 4
-                onAllNodes(hasContentDescription("In corso")).texts() shouldBe expectedInProgress
+                onAllNodes(hasText("in corso", substring = true)).texts() shouldBe expectedInProgress
                 onAllNodes(hasText(note)).texts() shouldBe expectedNotes
             }
         }
@@ -180,7 +322,7 @@ class AreaDetailContentTest {
     @Test
     fun `should tell that no schedule is in use when the area has no target temperature`() = runComposeUiTest {
         // Given
-        val schedule = aWeekendSchedule.loadedOnSaturday(inProgressAt = TimeOfDay(9, 15))
+        val schedule = aWeekendSchedule.loadedOn(Weekday.SATURDAY, at = TimeOfDay(9, 15))
         val noSchedule = "Nessun programma di riscaldamento in uso"
         val cases = listOf(
             FieldResult.Success(21.0) to (4 to emptyList<String>()),
@@ -301,7 +443,7 @@ class AreaDetailContentTest {
                 HeatingInterval(19.0, TimeOfDay(11, 11), TimeOfDay(11, 41), listOf(Weekday.SATURDAY)),
                 HeatingInterval(19.0, TimeOfDay(20, 0), TimeOfDay(20, 30), listOf(Weekday.SATURDAY))
             )
-        ).loadedOnSaturday(inProgressAt = TimeOfDay(11, 11))
+        ).loadedOn(Weekday.SATURDAY, at = TimeOfDay(11, 11))
 
         // When
         setContent {
@@ -327,12 +469,14 @@ class AreaDetailContentTest {
         )
     )
 
-    private fun HeatingSchedule.loadedOnSaturday(inProgressAt: TimeOfDay): ScheduleUiState.Loaded {
-        val today = DaySchedule(Weekday.SATURDAY, spansOf(Weekday.SATURDAY))
+    private fun HeatingSchedule.loadedOn(day: Weekday, at: TimeOfDay): ScheduleUiState.Loaded {
+        val today = DaySchedule(day, spansOf(day))
         return ScheduleUiState.Loaded(
             today = today,
-            inProgress = today.spans.first { inProgressAt in it },
-            otherDays = Weekday.SATURDAY.otherDays().map { DaySchedule(it, spansOf(it)) }
+            inProgress = today.spans.first { at in it },
+            otherDays = day.otherDays().map { DaySchedule(it, spansOf(it)) },
+            nextChange = null,
+            now = at
         )
     }
 
@@ -345,11 +489,13 @@ class AreaDetailContentTest {
         heatingActive: FieldResult<Boolean> = FieldResult.Success(true),
         connectionState: ConnectionState = ConnectionState.Connected,
         schedule: ScheduleUiState = ScheduleUiState.Loading,
+        targetUntil: ScheduleChange? = null,
     ) = AreaDetailUiState.Success(
         area = area,
         heatingActive = heatingActive,
         connectionState = connectionState,
-        schedule = schedule
+        schedule = schedule,
+        targetUntil = targetUntil
     )
 }
 

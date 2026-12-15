@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -136,6 +137,24 @@ class AreaDetailActivityTest {
         waitFor(hasText("Oggi, sabato"))
         composeRule.onNodeWithText("20.0°").assertIsDisplayed()
         reopened.pause().stop().destroy()
+    }
+
+    @Test
+    fun `should keep the spans of another day open when the phone is rotated`() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // Given
+            homeStream.send(aHome(temperature = 19.5))
+            openTheDetail()
+            composeRule.onNodeWithText("Lunedì").performScrollTo().performClick()
+            composeRule.onAllNodes(hasTestTag("other_day_span")).fetchSemanticsNodes().size shouldBe 1
+
+            // When
+            scenario.recreate()
+
+            // Then
+            waitFor(hasText("Oggi, sabato"))
+            composeRule.onAllNodes(hasTestTag("other_day_span")).fetchSemanticsNodes().size shouldBe 1
+        }
     }
 
     private fun openTheDetail() {

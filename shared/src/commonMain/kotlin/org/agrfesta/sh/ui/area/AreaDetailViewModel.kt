@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.AreaApiClient
+import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingSchedule
 import org.agrfesta.sh.ui.api.HeatingScheduleResult
 import org.agrfesta.sh.ui.home.HomeUiState
@@ -99,9 +101,17 @@ class AreaDetailViewModel(
                 area = area,
                 heatingActive = home.data.globalState.heatingActive,
                 connectionState = home.connectionState,
-                schedule = schedule
+                schedule = schedule,
+                targetUntil = targetUntil(area, home.data.globalState.heatingActive, schedule)
             )
         } ?: AreaDetailUiState.Loading
+    }
+
+    /** The schedule tells when the target ends only while it is the one that sets the target. */
+    private fun targetUntil(area: Area, heatingActive: FieldResult<Boolean>, schedule: ScheduleUiState): ScheduleChange? {
+        if (heatingActive != FieldResult.Success(true) || schedule !is ScheduleUiState.Loaded) return null
+        val target = area.measurements.heating?.targetTemperature
+        return if (target == FieldResult.Success(schedule.inProgress.temperature)) schedule.nextChange else null
     }
 
     companion object {
@@ -118,6 +128,8 @@ private fun HeatingSchedule.at(now: WeekMoment): ScheduleUiState.Loaded {
     return ScheduleUiState.Loaded(
         today = today,
         inProgress = today.spans.first { now.time in it },
-        otherDays = now.day.otherDays().map { DaySchedule(it, spansOf(it)) }
+        otherDays = now.day.otherDays().map { DaySchedule(it, spansOf(it)) },
+        nextChange = nextChangeAfter(now),
+        now = now.time
     )
 }
