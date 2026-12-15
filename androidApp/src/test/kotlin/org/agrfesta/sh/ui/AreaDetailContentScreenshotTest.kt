@@ -59,6 +59,9 @@ class AreaDetailContentScreenshotTest {
     fun areaDetailContent_reconnecting() = capture(aDetail(connectionState = ConnectionState.Reconnecting))
 
     @Test
+    fun areaDetailContent_alerts() = capture(aDetail(activeAlerts = listOf("BATTERY_LOW", "NEW_TYPE")))
+
+    @Test
     @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
     fun areaDetailContent_schedule_dark() = capture(aDetail())
 
@@ -77,6 +80,7 @@ class AreaDetailContentScreenshotTest {
         targetTemperature: Double? = 21.0,
         connectionState: ConnectionState = ConnectionState.Connected,
         schedule: ScheduleUiState = saturdayMorning(),
+        activeAlerts: List<String> = listOf("BATTERY_LOW"),
     ) = AreaDetailUiState.Success(
         area = Area(
             id = "living-room",
@@ -88,7 +92,7 @@ class AreaDetailContentScreenshotTest {
                 ),
                 humidity = HumidityMeasurements(relative = FieldResult.Success(0.45))
             ),
-            activeAlerts = FieldResult.Success(listOf("BATTERY_LOW"))
+            activeAlerts = FieldResult.Success(activeAlerts)
         ),
         heatingActive = FieldResult.Success(heatingActive),
         connectionState = connectionState,

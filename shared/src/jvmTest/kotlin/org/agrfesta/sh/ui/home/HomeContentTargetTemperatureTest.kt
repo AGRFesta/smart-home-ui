@@ -31,9 +31,9 @@ class HomeContentTargetTemperatureTest {
         // Then
         onNodeWithText("14.0°", useUnmergedTree = true).assertIsDisplayed()
         onAllNodesWithText("°", substring = true, useUnmergedTree = true).assertCountEquals(1)
-        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("target_arrow", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("─", useUnmergedTree = true).assertDoesNotExist()
-        onNodeWithText("⚠").assertDoesNotExist()
+        onNodeWithTag("target_temperature_warning", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -50,7 +50,7 @@ class HomeContentTargetTemperatureTest {
 
         // Then
         val measured = onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
-        val arrow = onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
+        val arrow = onNodeWithTag("target_arrow", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         val target = onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed().getBoundsInRoot()
         withClue("Expected measured temperature, arrow and target from left to right") {
             (measured.right <= arrow.left && arrow.right <= target.left) shouldBe true
@@ -71,7 +71,7 @@ class HomeContentTargetTemperatureTest {
 
         // Then
         onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("target_arrow", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("21.0°", useUnmergedTree = true).assertDoesNotExist()
     }
 
@@ -89,7 +89,7 @@ class HomeContentTargetTemperatureTest {
 
         // Then
         onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("target_arrow", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithText("21.0°", useUnmergedTree = true).assertDoesNotExist()
     }
 
@@ -107,7 +107,7 @@ class HomeContentTargetTemperatureTest {
 
         // Then
         onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("target_arrow", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithTag("target_temperature_warning", useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -125,8 +125,8 @@ class HomeContentTargetTemperatureTest {
 
         // Then
         onNodeWithText("19.5°", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("→", useUnmergedTree = true).assertDoesNotExist()
-        onNodeWithText("⚠").assertDoesNotExist()
+        onNodeWithTag("target_arrow", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("target_temperature_warning", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -143,7 +143,7 @@ class HomeContentTargetTemperatureTest {
 
         // Then
         onNodeWithTag("temperature_warning", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("target_arrow", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -161,7 +161,7 @@ class HomeContentTargetTemperatureTest {
 
         // Then
         onNodeWithText("─", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("→", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithTag("target_arrow", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithText("21.0°", useUnmergedTree = true).assertIsDisplayed()
     }
 }

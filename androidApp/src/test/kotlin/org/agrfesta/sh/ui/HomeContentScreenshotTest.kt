@@ -243,6 +243,49 @@ class HomeContentScreenshotTest {
         onRoot().captureRoboImage()
     }
 
+    // The alert and a value not available have two different icons, as they can be on the same card.
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_unreadableValues() = runComposeUiTest {
+        val unreadable = Area(
+            id = "living-room",
+            name = "Soggiorno",
+            measurements = AreaMeasurements(
+                heating = HeatingMeasurements(
+                    currentTemperature = FieldResult.Failure("error"),
+                    targetTemperature = FieldResult.Failure("error")
+                ),
+                humidity = HumidityMeasurements(relative = FieldResult.Failure("error"))
+            ),
+            activeAlerts = FieldResult.Success(listOf("BATTERY_LOW"))
+        )
+        val absent = Area(
+            id = "cellar",
+            name = "Cantina",
+            measurements = AreaMeasurements(
+                heating = HeatingMeasurements(
+                    currentTemperature = FieldResult.Success(null),
+                    targetTemperature = FieldResult.Success(null)
+                ),
+                humidity = HumidityMeasurements(relative = FieldResult.Success(null))
+            ),
+            activeAlerts = FieldResult.Failure("alert store unavailable")
+        )
+        val uiState = HomeUiState.Success(
+            data = HomeResponse(
+                globalState = GlobalState(
+                    heatingActive = FieldResult.Success(true),
+                    strategy = FieldResult.Failure("error")
+                ),
+                areas = listOf(unreadable, absent)
+            )
+        )
+        setContent {
+            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
+        }
+        onRoot().captureRoboImage()
+    }
+
     @Test
     @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
     fun homeContent_dark() = runComposeUiTest {

@@ -228,9 +228,7 @@ class HomeContentTest {
         // Given
         val uiState = HomeUiState.Success(
             data = aHomeResponse().copy(
-                areas = listOf(
-                    anArea(activeAlerts = FieldResult.Success(emptyList()))
-                )
+                areas = listOf(anArea(activeAlerts = FieldResult.Success(emptyList())))
             )
         )
 
@@ -239,25 +237,6 @@ class HomeContentTest {
 
         // Then
         onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun `should show alert indicator when area has at least one active alert`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                areas = listOf(
-                    anArea(activeAlerts = FieldResult.Success(listOf("BATTERY_LOW")))
-                )
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertTextEquals("🚨")
     }
 
     @Test
@@ -279,24 +258,6 @@ class HomeContentTest {
 
         // Then
         onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertIsDisplayed()
-    }
-
-    @Test
-    fun `should show alert count next to the indicator when more than one alert is active`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                areas = listOf(
-                    anArea(activeAlerts = FieldResult.Success(listOf("BATTERY_LOW", "UNREACHABLE")))
-                )
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertTextEquals("🚨 2")
     }
 
     @Test

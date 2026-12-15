@@ -100,9 +100,9 @@ When the cases differ only in values, a table replaces the steps:
 | `activeAlerts` | The card shows |
 |----------------|----------------|
 | `[]` | no indicator |
-| 1 alert | `🚨` |
-| 2 alerts | `🚨 2` |
-| failure | `⚠` |
+| 1 alert | the alert icon |
+| 2 alerts | the alert icon and `2` |
+| failure | the unavailable icon |
 
 **Each story that talks to the backend is checked against these cases.** Each one is covered by an
 example, left out explicitly, or written as a question:

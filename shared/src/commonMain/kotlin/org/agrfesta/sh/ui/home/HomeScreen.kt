@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,10 @@ import org.agrfesta.sh.ui.components.FieldWarning
 import org.agrfesta.sh.ui.components.HumidityRow
 import org.agrfesta.sh.ui.components.ReconnectingIndicator
 import org.agrfesta.sh.ui.components.TemperatureRow
+import org.agrfesta.sh.ui.components.TextIcon
+import smart_home_ui.shared.generated.resources.Res
+import smart_home_ui.shared.generated.resources.ic_close
+import smart_home_ui.shared.generated.resources.ic_warning
 
 private val StrategyOptions = listOf(HeatingStrategy.ECONOMY, HeatingStrategy.COMFORT)
 
@@ -144,14 +149,17 @@ private fun HeatingRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(text = "🔥", style = MaterialTheme.typography.bodyMedium)
         Text(
             text = "Riscaldamento",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f)
         )
         when (heatingActive) {
-            is Failure -> FieldWarning(tag = "heating_active_warning")
+            is Failure -> FieldWarning(
+                tag = "heating_active_warning",
+                description = "Stato del riscaldamento non disponibile",
+                style = MaterialTheme.typography.titleMedium
+            )
             is Success -> Switch(
                 checked = heatingActive.value,
                 onCheckedChange = { requestedValue = it },
@@ -198,7 +206,7 @@ private fun SwitchOffWarningMessage(
 ) {
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            FieldWarning(tag = "switch_off_warning")
+            FieldWarning(tag = "switch_off_warning", description = null, style = MaterialTheme.typography.bodyMedium)
             Text(
                 text = warning.text(),
                 style = MaterialTheme.typography.bodyMedium
@@ -217,7 +225,7 @@ private fun SwitchOffWarningMessage(
 @Composable
 private fun DismissButton(description: String, onClick: () -> Unit) {
     TextButton(onClick = onClick) {
-        Text(text = "✕", modifier = Modifier.semantics { contentDescription = description })
+        TextIcon(icon = Res.drawable.ic_close, description = description)
     }
 }
 
@@ -248,18 +256,16 @@ private fun StrategyRow(strategy: FieldResult<String?>, changing: Boolean, onCha
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = "📋",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.alignByBaseline()
-        )
         when (strategy) {
-            is Failure -> FieldWarning(tag = "strategy_warning")
+            is Failure -> FieldWarning(
+                tag = "strategy_warning",
+                description = "Strategia non disponibile",
+                style = MaterialTheme.typography.bodyMedium
+            )
             is Success -> StrategyChoice(
                 selected = HeatingStrategy.entries.find { it.name == strategy.value },
                 changing = changing,
-                onChange = onChange,
-                modifier = Modifier.alignByBaseline()
+                onChange = onChange
             )
         }
     }
@@ -270,9 +276,8 @@ private fun StrategyChoice(
     selected: HeatingStrategy?,
     changing: Boolean,
     onChange: (HeatingStrategy) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             StrategyOptions.forEachIndexed { index, strategy ->
                 SegmentedButton(
@@ -310,7 +315,7 @@ private fun StrategyFailureMessage(onDismiss: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        FieldWarning(tag = "strategy_failure_warning")
+        FieldWarning(tag = "strategy_failure_warning", description = null, style = MaterialTheme.typography.bodyMedium)
         Text(
             text = "Strategia non modificata",
             style = MaterialTheme.typography.bodyMedium,
@@ -349,14 +354,13 @@ private fun AreaCard(area: Area, heatingActive: Boolean, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 when (val activeAlerts = area.activeAlerts) {
-                    is Failure -> FieldWarning(tag = "area_alerts_warning")
+                    is Failure -> FieldWarning(
+                        tag = "area_alerts_warning",
+                        description = "Allerte non disponibili",
+                        style = MaterialTheme.typography.titleMedium
+                    )
                     is Success -> if (activeAlerts.value.isNotEmpty()) {
-                        val count = activeAlerts.value.size
-                        Text(
-                            text = if (count > 1) "🚨 $count" else "🚨",
-                            modifier = Modifier.testTag("area_alert_indicator"),
-                            color = MaterialTheme.colorScheme.error
-                        )
+                        AlertIndicator(count = activeAlerts.value.size)
                     }
                 }
             }
@@ -431,5 +435,21 @@ fun HomeContent(
                 .padding(bottom = 8.dp)
                 .testTag("version_footer")
         )
+    }
+}
+
+/** The alerts of an area: the icon, then their number when there is more than one. */
+@Composable
+private fun AlertIndicator(count: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .testTag("area_alert_indicator")
+            .clearAndSetSemantics { contentDescription = if (count > 1) "$count allerte" else "1 allerta" }
+    ) {
+        val style = MaterialTheme.typography.titleMedium
+        TextIcon(icon = Res.drawable.ic_warning, style = style, tint = MaterialTheme.colorScheme.error)
+        if (count > 1) Text(text = "$count", style = style, color = MaterialTheme.colorScheme.error)
     }
 }

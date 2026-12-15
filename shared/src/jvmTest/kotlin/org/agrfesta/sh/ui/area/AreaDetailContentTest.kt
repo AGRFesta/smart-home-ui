@@ -60,14 +60,14 @@ class AreaDetailContentTest {
     }
 
     @Test
-    fun `should name each alert, and nothing when there is none`() = runComposeUiTest {
+    fun `should name each alert by its text alone, and nothing when there is none`() = runComposeUiTest {
         // Given
         val cases = listOf(
             FieldResult.Success(emptyList<String>()) to emptyList(),
-            FieldResult.Success(listOf("BATTERY_LOW")) to listOf("🚨 Batteria scarica"),
-            FieldResult.Success(listOf("NEW_TYPE")) to listOf("🚨 Altra allerta"),
-            FieldResult.Success(listOf("BATTERY_LOW", "NEW_TYPE")) to listOf("🚨 Batteria scarica", "🚨 Altra allerta"),
-            FieldResult.Failure("alert store unavailable") to listOf("⚠ Allerte non disponibili")
+            FieldResult.Success(listOf("BATTERY_LOW")) to listOf("Batteria scarica"),
+            FieldResult.Success(listOf("NEW_TYPE")) to listOf("Altra allerta"),
+            FieldResult.Success(listOf("BATTERY_LOW", "NEW_TYPE")) to listOf("Batteria scarica", "Altra allerta"),
+            FieldResult.Failure("alert store unavailable") to listOf("Allerte non disponibili")
         )
         var uiState by mutableStateOf(aDetail())
         setContent { AreaDetailContent(uiState = uiState) }
@@ -79,8 +79,14 @@ class AreaDetailContentTest {
                 waitForIdle()
 
                 // Then
-                onAllNodes(hasText("🚨", substring = true) or hasText("llert", substring = true)).texts() shouldBe
+                onAllNodes(hasText("Batteria", substring = true) or hasText("llert", substring = true)).texts() shouldBe
                     expectedTexts
+                // The icon next to the text says nothing more.
+                onAllNodes(
+                    hasContentDescription("Batteria", substring = true) or
+                        hasContentDescription("llert", substring = true),
+                    useUnmergedTree = true
+                ).fetchSemanticsNodes().size shouldBe 0
             }
         }
     }

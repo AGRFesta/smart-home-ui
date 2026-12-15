@@ -182,7 +182,7 @@ class HomeContentHeatingSwitchTest {
         setContent { HomeContent(uiState = uiState, onSwitchOnFailureDismiss = { dismissals++ }) }
 
         // When
-        onNodeWithText("✕").performClick()
+        onNodeWithContentDescription("Chiudi errore di accensione").performClick()
 
         // Then
         dismissals shouldBe 1
@@ -200,7 +200,7 @@ class HomeContentHeatingSwitchTest {
         // Then
         onNodeWithText("1 termosifone potrebbe essere ancora acceso").assertIsDisplayed()
         onNodeWithText("Riprova").assertIsDisplayed()
-        onNodeWithText("✕").assertIsDisplayed()
+        onNodeWithContentDescription("Chiudi avviso di spegnimento").assertIsDisplayed()
     }
 
     @Test
@@ -271,7 +271,7 @@ class HomeContentHeatingSwitchTest {
         setContent { HomeContent(uiState = uiState, onSwitchOffWarningDismiss = { dismissals++ }) }
 
         // When
-        onNodeWithText("✕").performClick()
+        onNodeWithContentDescription("Chiudi avviso di spegnimento").performClick()
 
         // Then
         dismissals shouldBe 1

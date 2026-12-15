@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The app has its own look, black and white with the Outfit font, in place of the default Material one.
   Orange is reserved for heating and red for problems, and the logo has no white box around it (#49).
+- Drawn icons in place of the emoji: they look the same on every phone, take the colours of the theme and grow with
+  the system font. An alert and a value not available have two different icons. The icons next to `Riscaldamento`,
+  to the strategy and to the temperature are gone (#50).
+- A screen reader names what the icons show: the number of alerts of an area (`2 allerte`), the value that is not
+  available (`Umidità non disponibile`), and each measurement with its name (`Temperatura 19.5°`, `Umidità assente`).
+  The arrow before the target temperature is no longer read (#50).
 
 ### Fixed
 
