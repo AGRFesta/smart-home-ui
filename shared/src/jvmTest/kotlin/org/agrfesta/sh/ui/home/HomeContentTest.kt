@@ -1,12 +1,19 @@
 package org.agrfesta.sh.ui.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 import org.agrfesta.sh.ui.APP_VERSION
@@ -403,7 +410,7 @@ class HomeContentTest {
     }
 
     @Test
-    fun `should ask to open the area when the user taps its card`() = runComposeUiTest {
+    fun `should ask to open the area when the user taps its row`() = runComposeUiTest {
         // Given
         val uiState = HomeUiState.Success(
             data = aHomeResponse().copy(
@@ -421,5 +428,37 @@ class HomeContentTest {
 
         // Then
         opened shouldBe listOf("living-room")
+    }
+
+    @Test
+    fun `should show the areas in one centred column at most 600 dp wide on a wide screen`() = runComposeUiTest {
+        // Given
+        val screenWidth = 1000.dp
+        val uiState = HomeUiState.Success(
+            data = aHomeResponse().copy(
+                areas = listOf(
+                    anArea(id = "kitchen", name = "Cucina"),
+                    anArea(id = "living-room", name = "Soggiorno")
+                )
+            )
+        )
+
+        // When
+        setContent {
+            Box(modifier = Modifier.size(width = screenWidth, height = 700.dp)) { HomeContent(uiState = uiState) }
+        }
+
+        // Then
+        val kitchen = onNodeWithText("Cucina").assertIsDisplayed().getBoundsInRoot()
+        val livingRoom = onNodeWithText("Soggiorno").assertIsDisplayed().getBoundsInRoot()
+        withClue("Expected one area below the other") {
+            (kitchen.bottom <= livingRoom.top) shouldBe true
+        }
+        withClue("Expected rows at most 600 dp wide") {
+            (kitchen.width <= 600.dp) shouldBe true
+        }
+        withClue("Expected rows centred on the screen") {
+            (kitchen.left + kitchen.right) / 2 shouldBe screenWidth / 2
+        }
     }
 }

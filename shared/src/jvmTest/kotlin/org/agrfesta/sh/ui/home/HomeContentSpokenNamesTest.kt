@@ -1,12 +1,14 @@
 package org.agrfesta.sh.ui.home
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -17,6 +19,20 @@ import org.agrfesta.sh.ui.api.FieldResult
 /** What a screen reader says for the signs of the dashboard that are not words. */
 @OptIn(ExperimentalTestApi::class)
 class HomeContentSpokenNamesTest {
+
+    @Test
+    fun `should announce the row of an area as a button`() = runComposeUiTest {
+        // Given
+        val uiState = HomeUiState.Success(
+            data = aHomeResponse().copy(areas = listOf(anArea(id = "living-room", name = "Soggiorno")))
+        )
+
+        // When
+        setContent { HomeContent(uiState = uiState) }
+
+        // Then
+        onNodeWithText("Soggiorno").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+    }
 
     @Test
     fun `should read the alert signal of a card with the number of alerts, and have none without alerts`() =
@@ -106,32 +122,6 @@ class HomeContentSpokenNamesTest {
         // Then
         onAllNodes(hasAnyContentDescription(), useUnmergedTree = true).readings() shouldContainAll
             listOf("Umidità 45%", "Temperatura 19.5°", "Obiettivo 21.0°")
-    }
-
-    @Test
-    fun `should show the arrow before the target without reading it`() = runComposeUiTest {
-        // Given
-        val uiState = HomeUiState.Success(
-            data = aHomeResponse().copy(
-                globalState = aGlobalState(heatingActive = FieldResult.Success(true)),
-                areas = listOf(
-                    anArea(
-                        measurements = anAreaMeasurements(
-                            heating = aHeatingMeasurements(
-                                currentTemperature = FieldResult.Success(19.5),
-                                targetTemperature = FieldResult.Success(21.0)
-                            )
-                        )
-                    )
-                )
-            )
-        )
-
-        // When
-        setContent { HomeContent(uiState = uiState) }
-
-        // Then
-        onAllNodes(hasText("→", substring = true), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

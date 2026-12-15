@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.agrfesta.sh.ui.api.FieldResult
@@ -55,19 +56,7 @@ internal fun TemperatureRow(heating: HeatingMeasurements, heatingActive: Boolean
         horizontalArrangement = Arrangement.spacedBy(ArrowSpacing),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            when (val currentTemperature = heating.currentTemperature) {
-                is Failure -> FieldWarning(
-                    tag = "temperature_warning",
-                    description = "Temperatura non disponibile",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                is Success -> MeasurementValue(name = "Temperatura", value = currentTemperature.value?.let { "$it°" })
-            }
-        }
+        CurrentTemperature(currentTemperature = heating.currentTemperature, style = MaterialTheme.typography.bodyMedium)
         if (heatingActive && heating.targetTemperature != Success(null)) {
             TargetTemperature(targetTemperature = heating.targetTemperature)
         }
@@ -86,18 +75,57 @@ private fun TargetTemperature(targetTemperature: FieldResult<Double?>) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("target_arrow").clearAndSetSemantics {}
         )
-        when (targetTemperature) {
-            is Failure -> FieldWarning(
-                tag = "target_temperature_warning",
-                description = "Obiettivo non disponibile",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            is Success -> MeasurementValue(
-                name = "Obiettivo",
-                value = "${targetTemperature.value}°",
-                color = MaterialTheme.colorScheme.heating
-            )
-        }
+        TargetTemperatureValue(
+            targetTemperature = targetTemperature,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.heating
+        )
+    }
+}
+
+/**
+ * The measured temperature of an area, or the warning in its place. The warning is drawn in [warningStyle]: as tall
+ * as the large temperature it would dwarf the other warnings of the row.
+ */
+@Composable
+internal fun CurrentTemperature(
+    currentTemperature: FieldResult<Double?>,
+    style: TextStyle,
+    warningStyle: TextStyle = style,
+    modifier: Modifier = Modifier,
+) {
+    when (currentTemperature) {
+        is Failure -> FieldWarning(
+            tag = "temperature_warning",
+            description = "Temperatura non disponibile",
+            style = warningStyle
+        )
+        is Success -> MeasurementValue(
+            name = "Temperatura",
+            value = currentTemperature.value?.let { "$it°" },
+            style = style,
+            modifier = modifier
+        )
+    }
+}
+
+/** The target temperature of an area, or the warning in its place. */
+@Composable
+internal fun TargetTemperatureValue(
+    targetTemperature: FieldResult<Double?>,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    when (targetTemperature) {
+        is Failure -> FieldWarning(tag = "target_temperature_warning", description = "Obiettivo non disponibile", style = style)
+        is Success -> MeasurementValue(
+            name = "Obiettivo",
+            value = "${targetTemperature.value}°",
+            style = style,
+            color = color,
+            modifier = modifier
+        )
     }
 }
 
@@ -106,11 +134,17 @@ private fun TargetTemperature(targetTemperature: FieldResult<Double?>) {
  * A null [value] is absent: the screen shows a dash, and a screen reader says "Umidità assente".
  */
 @Composable
-private fun MeasurementValue(name: String, value: String?, color: Color = Color.Unspecified) {
+private fun MeasurementValue(
+    name: String,
+    value: String?,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    color: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = value ?: "─",
-        style = MaterialTheme.typography.bodyMedium,
+        style = style,
         color = color,
-        modifier = Modifier.semantics { contentDescription = "$name ${value ?: "assente"}" }
+        modifier = modifier.semantics { contentDescription = "$name ${value ?: "assente"}" }
     )
 }

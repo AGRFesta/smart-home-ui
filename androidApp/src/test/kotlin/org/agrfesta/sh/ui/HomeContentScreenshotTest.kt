@@ -155,21 +155,35 @@ class HomeContentScreenshotTest {
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
-    fun homeContent_targetTemperature_narrowCards() = runComposeUiTest {
+    fun homeContent_targetTemperature() = runComposeUiTest {
         setContent {
             PikestaTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
         }
         onRoot().captureRoboImage()
     }
 
+    // E3 of #51: nothing of an area is cut on a narrow phone with the largest system font.
     @Test
-    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
-    fun homeContent_targetTemperature_narrowCards_largeFont() = runComposeUiTest {
+    @Config(qualifiers = "w320dp-h640dp-port-xxhdpi")
+    fun homeContent_narrowScreen_largeFont() = runComposeUiTest {
+        val guestRoom = anArea("Camera degli ospiti", FieldResult.Success(19.75), FieldResult.Success(21.25))
+            .copy(activeAlerts = FieldResult.Success(listOf("BATTERY_LOW", "UNREACHABLE")))
+        val uiState = homeWithHeating(true).let { it.copy(data = it.data.copy(areas = listOf(guestRoom))) }
         setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
-                PikestaTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
+                PikestaTheme { Surface { HomeContent(uiState = uiState) } }
             }
+        }
+        onRoot().captureRoboImage()
+    }
+
+    // A phone in landscape: one column, at most 600 dp wide and centred.
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xxhdpi")
+    fun homeContent_wideScreen() = runComposeUiTest {
+        setContent {
+            PikestaTheme { Surface { HomeContent(uiState = targetTemperatureUiState) } }
         }
         onRoot().captureRoboImage()
     }
@@ -294,7 +308,8 @@ class HomeContentScreenshotTest {
                 FieldResult.Success(listOf("BATTERY_LOW", "UNREACHABLE")),
                 FieldResult.Success(emptyList()),
                 FieldResult.Failure("alert store unavailable"),
-                FieldResult.Success(listOf("BATTERY_LOW"))
+                FieldResult.Success(listOf("BATTERY_LOW")),
+                FieldResult.Success(emptyList())
             )
             val areas = home.data.areas.zip(alerts) { area, activeAlerts -> area.copy(activeAlerts = activeAlerts) }
             home.copy(data = home.data.copy(areas = areas), connectionState = ConnectionState.Reconnecting)
@@ -331,7 +346,8 @@ class HomeContentScreenshotTest {
         )
     )
 
-    // On a 360 dp wide screen the grid has two columns of 160 dp, the narrowest card.
+    // Each case of the target: below it (highlighted), none, not readable, measured temperature not readable,
+    // above it (not highlighted).
     private val targetTemperatureUiState = HomeUiState.Success(
         data = HomeResponse(
             globalState = GlobalState(
@@ -342,7 +358,8 @@ class HomeContentScreenshotTest {
                 anArea("Soggiorno", FieldResult.Success(19.53), FieldResult.Success(21.25)),
                 anArea("Cantina", FieldResult.Success(14.0), FieldResult.Success(null)),
                 anArea("Cucina", FieldResult.Success(19.5), FieldResult.Failure("error")),
-                anArea("Camera", FieldResult.Failure("error"), FieldResult.Success(21.0))
+                anArea("Camera", FieldResult.Failure("error"), FieldResult.Success(21.0)),
+                anArea("Bagno", FieldResult.Success(21.5), FieldResult.Success(21.0))
             )
         )
     )
