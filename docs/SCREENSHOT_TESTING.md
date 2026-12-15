@@ -51,7 +51,7 @@ in dark mode.
 | Test class | Tests |
 |---|---|
 | `HomeContentScreenshotTest` | `homeContent_loading`, `homeContent_error`, `homeContent_reconnecting`, `homeContent_success`, `homeContent_success_withActiveAlerts`, `homeContent_targetTemperature`, `homeContent_narrowScreen_largeFont`, `homeContent_wideScreen`, `homeContent_heatingOff`, `homeContent_switchingOff`, `homeContent_switchOffIncomplete`, `homeContent_switchOnFailed`, `homeContent_noStrategy`, `homeContent_changingStrategy`, `homeContent_strategyChangeFailed`, `homeContent_unreadableValues`, `homeContent_dark`, `homeContent_heatingConfirmation`, `homeContent_heatingConfirmation_dark` |
-| `AreaDetailContentScreenshotTest` | `areaDetailContent_schedule`, `areaDetailContent_schedule_largeFont`, `areaDetailContent_schedule_dark`, `areaDetailContent_heatingOff`, `areaDetailContent_noSchedule`, `areaDetailContent_scheduleLoading`, `areaDetailContent_scheduleUnavailable`, `areaDetailContent_reconnecting`, `areaDetailContent_alerts` |
+| `AreaDetailContentScreenshotTest` | `areaDetailContent_schedule`, `areaDetailContent_schedule_largeFont`, `areaDetailContent_schedule_dark`, `areaDetailContent_heatingOff`, `areaDetailContent_noSchedule`, `areaDetailContent_scheduleLoading`, `areaDetailContent_scheduleUnavailable`, `areaDetailContent_reconnecting`, `areaDetailContent_alerts`, `areaDetailContent_otherDayOpen` |
 | `AuthContentScreenshotTest` | `authContent_default`, `authContent_tokenInvalid`, `authContent_tokenInvalid_dark`, `qrAuthContent`, `qrAuthContent_dark` |
 
 The `HomeContent` tests verify in particular that the version footer remains visible above the

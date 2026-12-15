@@ -40,8 +40,8 @@ of `androidApp`: their `window_background` repeats the background of `theme/Colo
 Icons are Material Symbols, rounded outline, copied as vector files into `composeResources/drawable` (`ic_*.xml`,
 license in `composeResources/files`). The screens draw them with `components/TextIcon`: as tall as a line of the
 text next to them, so they grow with the system font, and in its colour: the caller passes that text's style. No
-emoji or text character stands for an icon. Two characters stay text, because they are not icons: `─` in place of an
-absent measurement, and the `→` before the target temperature in the area detail, until its new layout (#52) removes it.
+emoji or text character stands for an icon. One character stays text, because it is not an icon: `─` in place of an
+absent measurement.
 
 An icon says nothing to a screen reader by default. It gets a name only when no text next to it says the same: the
 value missing behind `FieldWarning`, the number of alerts on an area row, a button with only an icon. A measurement is read
@@ -263,6 +263,13 @@ it on the detail, without passing from the dashboard.
 
 `DaySchedule.kt` turns the weekly schedule into the spans of a day, with no Compose or platform dependency.
 Days and times use `Weekday` and `TimeOfDay`, because `java.time` is not available on the minimum Android version.
+`ScheduleChange.kt` finds the next moment the temperature changes, up to the same day of the next week, and
+`WarmthScale.kt` places a temperature between the coldest and the warmest of the week, for the grey of its span.
+The detail tells until when the target lasts only while heating is active and the target is the one of the span in
+progress: a target set in another way has no end that the schedule knows.
+
+The bars are drawn on a `Canvas`, which has no semantics: a screen reader reads the spans listed under them. The open
+day is kept with `rememberSaveable`, so a rotation leaves it open.
 
 ---
 

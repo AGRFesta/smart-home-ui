@@ -2,6 +2,7 @@ package org.agrfesta.sh.ui.area
 
 import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.FieldResult
+import org.agrfesta.sh.ui.api.TimeOfDay
 import org.agrfesta.sh.ui.home.ConnectionState
 
 sealed class ScheduleUiState {
@@ -12,6 +13,9 @@ sealed class ScheduleUiState {
         // The span of today that contains the current time.
         val inProgress: ScheduleSpan,
         val otherDays: List<DaySchedule>,
+        val nextChange: ScheduleChange?,
+        // The time of today, as late as the clock that the ViewModel follows.
+        val now: TimeOfDay,
     ) : ScheduleUiState()
 }
 
@@ -24,5 +28,7 @@ sealed class AreaDetailUiState {
         val connectionState: ConnectionState,
         // Its reading and its failure never hide the values of the area.
         val schedule: ScheduleUiState,
+        // When the target ends: only while the heating is active and the target is the one of the schedule.
+        val targetUntil: ScheduleChange?,
     ) : AreaDetailUiState()
 }

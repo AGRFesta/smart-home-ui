@@ -4,7 +4,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,6 +23,7 @@ import org.agrfesta.sh.ui.api.Weekday
 import org.agrfesta.sh.ui.area.AreaDetailContent
 import org.agrfesta.sh.ui.area.AreaDetailUiState
 import org.agrfesta.sh.ui.area.DaySchedule
+import org.agrfesta.sh.ui.area.ScheduleChange
 import org.agrfesta.sh.ui.area.ScheduleUiState
 import org.agrfesta.sh.ui.area.otherDays
 import org.agrfesta.sh.ui.area.spansOf
@@ -65,13 +68,18 @@ class AreaDetailContentScreenshotTest {
     @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
     fun areaDetailContent_schedule_dark() = capture(aDetail())
 
-    private fun capture(uiState: AreaDetailUiState, fontScale: Float = 1f) = runComposeUiTest {
+    @Test
+    @Config(qualifiers = "w360dp-h1000dp-port-xxhdpi")
+    fun areaDetailContent_otherDayOpen() = capture(aDetail(), openDay = "Domenica")
+
+    private fun capture(uiState: AreaDetailUiState, fontScale: Float = 1f, openDay: String? = null) = runComposeUiTest {
         setContent {
             val density = LocalDensity.current.density
             CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
                 PikestaTheme { Surface { AreaDetailContent(uiState = uiState) } }
             }
         }
+        openDay?.let { onNodeWithText(it).performClick() }
         onRoot().captureRoboImage()
     }
 
@@ -96,23 +104,31 @@ class AreaDetailContentScreenshotTest {
         ),
         heatingActive = FieldResult.Success(heatingActive),
         connectionState = connectionState,
-        schedule = schedule
+        schedule = schedule,
+        // As the ViewModel gives it: the target of 21° is the one of the span in progress, until 11:00.
+        targetUntil = ScheduleChange(daysAhead = 0, time = TimeOfDay(11, 0))
+            .takeIf { heatingActive && targetTemperature != null && schedule is ScheduleUiState.Loaded }
     )
 
     private fun saturdayMorning(): ScheduleUiState.Loaded {
         val weekend = listOf(Weekday.SATURDAY, Weekday.SUNDAY)
+        val workdays = listOf(Weekday.MONDAY, Weekday.TUESDAY, Weekday.WEDNESDAY, Weekday.THURSDAY, Weekday.FRIDAY)
         val schedule = HeatingSchedule(
             defaultTemperature = 19.0,
             intervals = listOf(
                 HeatingInterval(17.0, TimeOfDay(23, 0), TimeOfDay(7, 0), listOf(Weekday.FRIDAY)),
-                HeatingInterval(21.0, TimeOfDay(8, 30), TimeOfDay(11, 0), weekend)
+                HeatingInterval(21.0, TimeOfDay(8, 30), TimeOfDay(11, 0), weekend),
+                HeatingInterval(20.0, TimeOfDay(6, 0), TimeOfDay(8, 0), workdays),
+                HeatingInterval(21.0, TimeOfDay(18, 30), TimeOfDay(22, 0), workdays)
             )
         )
         val today = DaySchedule(Weekday.SATURDAY, schedule.spansOf(Weekday.SATURDAY))
         return ScheduleUiState.Loaded(
             today = today,
             inProgress = today.spans.first { TimeOfDay(9, 15) in it },
-            otherDays = Weekday.SATURDAY.otherDays().map { DaySchedule(it, schedule.spansOf(it)) }
+            otherDays = Weekday.SATURDAY.otherDays().map { DaySchedule(it, schedule.spansOf(it)) },
+            nextChange = null,
+            now = TimeOfDay(9, 15)
         )
     }
 }

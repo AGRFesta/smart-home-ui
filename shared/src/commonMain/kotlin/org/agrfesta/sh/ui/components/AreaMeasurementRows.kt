@@ -1,7 +1,6 @@
 package org.agrfesta.sh.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -9,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -21,12 +18,8 @@ import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
 import org.agrfesta.sh.ui.api.HeatingMeasurements
 import org.agrfesta.sh.ui.api.HumidityMeasurements
-import org.agrfesta.sh.ui.theme.heating
 import smart_home_ui.shared.generated.resources.Res
 import smart_home_ui.shared.generated.resources.ic_water_drop
-
-// Tight enough to keep two temperatures with two decimals on one line in a 160 dp card.
-private val ArrowSpacing = 2.dp
 
 @Composable
 internal fun HumidityRow(humidity: HumidityMeasurements) {
@@ -49,38 +42,11 @@ internal fun HumidityRow(humidity: HumidityMeasurements) {
     }
 }
 
-@Composable
-internal fun TemperatureRow(heating: HeatingMeasurements, heatingActive: Boolean) {
-    // Arrow and target wrap together when the card is too narrow for both temperatures.
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(ArrowSpacing),
-        itemVerticalAlignment = Alignment.CenterVertically
-    ) {
-        CurrentTemperature(currentTemperature = heating.currentTemperature, style = MaterialTheme.typography.bodyMedium)
-        if (heatingActive && heating.targetTemperature != Success(null)) {
-            TargetTemperature(targetTemperature = heating.targetTemperature)
-        }
-    }
-}
-
-@Composable
-private fun TargetTemperature(targetTemperature: FieldResult<Double?>) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(ArrowSpacing)
-    ) {
-        // The value after it names itself: a screen reader has nothing to add for the arrow.
-        Text(
-            text = "→",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag("target_arrow").clearAndSetSemantics {}
-        )
-        TargetTemperatureValue(
-            targetTemperature = targetTemperature,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.heating
-        )
-    }
+/** The measured temperature is known and lower than the target: only then the target is in the colour of heating. */
+internal fun HeatingMeasurements.isBelowTarget(): Boolean {
+    val current = (currentTemperature as? Success)?.value ?: return false
+    val target = (targetTemperature as? Success)?.value ?: return false
+    return current < target
 }
 
 /**

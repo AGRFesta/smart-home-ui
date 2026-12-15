@@ -1,5 +1,6 @@
 package org.agrfesta.sh.ui.area
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -351,12 +352,106 @@ class AreaDetailViewModelTest {
         viewModel.uiState.value shouldBe AreaDetailUiState.Error("Connection lost")
     }
 
+    @Test
+    fun `the target lasts until the next change, while heating is active and the target is the one of the schedule`() {
+        // Given
+        backendReturns(aWeekendSchedule)
+        now = WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15))
+        dashboardShows(aLivingRoom(target = FieldResult.Success(21.0)), heatingActive = FieldResult.Success(true))
+
+        // When
+        val viewModel = openDetail()
+
+        // Then
+        val state = assertIs<AreaDetailUiState.Success>(viewModel.uiState.value)
+        state.targetUntil shouldBe ScheduleChange(daysAhead = 0, time = TimeOfDay(11, 0))
+    }
+
+    @Test
+    fun `the end of the target is not known when heating is not active, the schedule is missing or the target is another`() {
+        // Given
+        now = WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15))
+        val heatingOn = FieldResult.Success(true)
+        val scheduleTarget = FieldResult.Success(21.0)
+        val neverAnswers: suspend () -> HeatingScheduleResult = { CompletableDeferred<HeatingScheduleResult>().await() }
+        val fails: suspend () -> HeatingScheduleResult = { throw RuntimeException("Network error") }
+        val answers: suspend () -> HeatingScheduleResult = { HeatingScheduleResult.Success(aWeekendSchedule) }
+        val cases = listOf(
+            Triple(FieldResult.Success(false), scheduleTarget, answers) to "heating off",
+            Triple(FieldResult.Failure("error"), scheduleTarget, answers) to "heating state unreadable",
+            Triple(heatingOn, scheduleTarget, neverAnswers) to "schedule loading",
+            Triple(heatingOn, scheduleTarget, fails) to "schedule unavailable",
+            Triple(heatingOn, FieldResult.Failure("error"), answers) to "target unreadable",
+            Triple(heatingOn, FieldResult.Success(22.0), answers) to "target other than the schedule"
+        )
+
+        cases.forEach { (case, clue) ->
+            val (heatingActive, target, schedule) = case
+            withClue(clue) {
+                coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } coAnswers { schedule() }
+                dashboardShows(aLivingRoom(target = target), heatingActive = heatingActive)
+
+                // When
+                val viewModel = openDetail()
+
+                // Then
+                assertIs<AreaDetailUiState.Success>(viewModel.uiState.value).targetUntil shouldBe null
+            }
+        }
+    }
+
+    @Test
+    fun `when the change comes, the new target lasts until the next one`() {
+        // Given
+        backendReturns(aWeekendSchedule)
+        now = WeekMoment(Weekday.SATURDAY, TimeOfDay(10, 59))
+        val heatingOn = FieldResult.Success(true)
+        dashboardShows(aLivingRoom(target = FieldResult.Success(21.0)), heatingActive = heatingOn)
+        val viewModel = openDetail()
+        assertIs<AreaDetailUiState.Success>(viewModel.uiState.value).targetUntil shouldBe
+            ScheduleChange(daysAhead = 0, time = TimeOfDay(11, 0))
+
+        // When
+        clockReaches(WeekMoment(Weekday.SATURDAY, TimeOfDay(11, 0)))
+        streamSends(aLivingRoom(target = FieldResult.Success(19.0)), heatingActive = heatingOn)
+
+        // Then
+        assertIs<AreaDetailUiState.Success>(viewModel.uiState.value).targetUntil shouldBe
+            ScheduleChange(daysAhead = 1, time = TimeOfDay(8, 30))
+    }
+
+    @Test
+    fun `the schedule has the time of today, and follows the clock`() {
+        // Given
+        backendReturnsASchedule()
+        dashboardShows(aLivingRoom())
+        now = WeekMoment(Weekday.SATURDAY, TimeOfDay(12, 0))
+        val viewModel = openDetail()
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).now shouldBe TimeOfDay(12, 0)
+
+        // When
+        clockReaches(WeekMoment(Weekday.SATURDAY, TimeOfDay(12, 30)))
+
+        // Then
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).now shouldBe TimeOfDay(12, 30)
+    }
+
+    // 17° on Friday from 23:00 to 07:00, 21° on Saturday and Sunday from 08:30 to 11:00, 19° otherwise.
+    private val aWeekendSchedule = HeatingSchedule(
+        defaultTemperature = 19.0,
+        intervals = listOf(
+            HeatingInterval(17.0, TimeOfDay(23, 0), TimeOfDay(7, 0), listOf(Weekday.FRIDAY)),
+            HeatingInterval(21.0, TimeOfDay(8, 30), TimeOfDay(11, 0), listOf(Weekday.SATURDAY, Weekday.SUNDAY))
+        )
+    )
+
+    private fun backendReturns(schedule: HeatingSchedule) {
+        coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } returns HeatingScheduleResult.Success(schedule)
+    }
+
     private fun AreaDetailViewModel.schedule() = assertIs<AreaDetailUiState.Success>(uiState.value).schedule
 
-    private fun backendReturnsASchedule() {
-        coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } returns
-            HeatingScheduleResult.Success(HeatingSchedule(defaultTemperature = 19.0, intervals = emptyList()))
-    }
+    private fun backendReturnsASchedule() = backendReturns(HeatingSchedule(defaultTemperature = 19.0, intervals = emptyList()))
 
     private fun <T> collect(flow: Flow<T>) = mutableListOf<T>().also { received ->
         testScope.launch { flow.collect { received += it } }
@@ -369,22 +464,29 @@ class AreaDetailViewModelTest {
         testScope.runCurrent()
     }
 
-    private fun aLivingRoom(temperature: Double = 19.5) = anArea(
+    private fun aLivingRoom(
+        temperature: Double = 19.5,
+        target: FieldResult<Double?> = FieldResult.Success(null),
+    ) = anArea(
         id = "living-room",
         name = "Soggiorno",
         measurements = anAreaMeasurements(
-            heating = aHeatingMeasurements(currentTemperature = FieldResult.Success(temperature))
+            heating = aHeatingMeasurements(
+                currentTemperature = FieldResult.Success(temperature),
+                targetTemperature = target
+            )
         )
     )
 
-    private fun dashboardShows(vararg areas: Area) {
+    private fun dashboardShows(vararg areas: Area, heatingActive: FieldResult<Boolean> = FieldResult.Success(false)) {
         homeViewModel.connectStream()
         testScope.runCurrent()
-        streamSends(*areas)
+        streamSends(*areas, heatingActive = heatingActive)
     }
 
-    private fun streamSends(vararg areas: Area) {
-        stream.tryEmit(HomeStreamEvent.Data(aHomeResponse().copy(areas = areas.toList())))
+    private fun streamSends(vararg areas: Area, heatingActive: FieldResult<Boolean> = FieldResult.Success(false)) {
+        val home = aHomeResponse().copy(globalState = aGlobalState(heatingActive = heatingActive), areas = areas.toList())
+        stream.tryEmit(HomeStreamEvent.Data(home))
         testScope.runCurrent()
     }
 

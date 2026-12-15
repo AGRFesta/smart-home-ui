@@ -63,7 +63,6 @@ import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
-import org.agrfesta.sh.ui.api.HeatingMeasurements
 import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.components.AppHeader
 import org.agrfesta.sh.ui.components.CurrentTemperature
@@ -72,6 +71,7 @@ import org.agrfesta.sh.ui.components.HumidityRow
 import org.agrfesta.sh.ui.components.ReconnectingIndicator
 import org.agrfesta.sh.ui.components.TargetTemperatureValue
 import org.agrfesta.sh.ui.components.TextIcon
+import org.agrfesta.sh.ui.components.isBelowTarget
 import org.agrfesta.sh.ui.theme.heating
 import smart_home_ui.shared.generated.resources.Res
 import smart_home_ui.shared.generated.resources.ic_close
@@ -532,13 +532,6 @@ private fun TargetColumn(style: TextStyle, content: @Composable (TextStyle) -> U
     Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.width(width)) {
         content(style)
     }
-}
-
-/** The measured temperature is known and lower than the target. */
-private fun HeatingMeasurements.isBelowTarget(): Boolean {
-    val current = (currentTemperature as? Success)?.value ?: return false
-    val target = (targetTemperature as? Success)?.value ?: return false
-    return current < target
 }
 
 @Composable
