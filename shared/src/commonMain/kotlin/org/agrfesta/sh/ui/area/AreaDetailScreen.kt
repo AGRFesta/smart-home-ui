@@ -36,11 +36,16 @@ import org.agrfesta.sh.ui.api.AreaMeasurements
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.TimeOfDay
 import org.agrfesta.sh.ui.api.Weekday
+import org.agrfesta.sh.ui.components.FieldWarning
 import org.agrfesta.sh.ui.components.HumidityRow
 import org.agrfesta.sh.ui.components.ReconnectingIndicator
 import org.agrfesta.sh.ui.components.TemperatureRow
+import org.agrfesta.sh.ui.components.TextIcon
 import org.agrfesta.sh.ui.home.ConnectionState
 import org.agrfesta.sh.ui.theme.heating
+import smart_home_ui.shared.generated.resources.Res
+import smart_home_ui.shared.generated.resources.ic_arrow_back
+import smart_home_ui.shared.generated.resources.ic_warning
 
 @Composable
 fun AreaDetailScreen(viewModel: AreaDetailViewModel, onBack: () -> Unit) {
@@ -111,12 +116,28 @@ private fun MeasurementsRow(measurements: AreaMeasurements, heatingActive: Boole
 
 @Composable
 private fun AlertLines(activeAlerts: FieldResult<List<String>>) {
-    val lines = when (activeAlerts) {
-        is FieldResult.Failure -> listOf("⚠ Allerte non disponibili")
-        is FieldResult.Success -> activeAlerts.value.map { "🚨 ${alertLabel(it)}" }
+    when (activeAlerts) {
+        is FieldResult.Failure -> AlertLine(text = "Allerte non disponibili") {
+            FieldWarning(tag = "alerts_warning", description = null, style = MaterialTheme.typography.bodyMedium)
+        }
+        is FieldResult.Success -> activeAlerts.value.forEach {
+            AlertLine(text = alertLabel(it)) {
+                TextIcon(
+                    icon = Res.drawable.ic_warning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
     }
-    lines.forEach {
-        Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+}
+
+/** The [sign] says nothing to a screen reader: the text next to it already says it. */
+@Composable
+private fun AlertLine(text: String, sign: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        sign()
+        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -225,11 +246,7 @@ private fun ScheduleFailure(onRetry: () -> Unit) {
 private fun TitleBar(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onBack) {
-            Text(
-                text = "←",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { contentDescription = "Indietro" }
-            )
+            TextIcon(icon = Res.drawable.ic_arrow_back, style = MaterialTheme.typography.titleLarge, description = "Indietro")
         }
         Text(text = title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
     }

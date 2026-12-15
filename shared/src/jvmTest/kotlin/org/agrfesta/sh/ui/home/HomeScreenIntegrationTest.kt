@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -98,7 +99,7 @@ class HomeScreenIntegrationTest {
         onNodeWithText("Accensione non riuscita").assertIsDisplayed()
 
         // When
-        onNodeWithText("✕").performClick()
+        onNodeWithContentDescription("Chiudi errore di accensione").performClick()
 
         // Then
         onNodeWithText("Accensione non riuscita").assertDoesNotExist()
@@ -157,7 +158,7 @@ class HomeScreenIntegrationTest {
         onNodeWithText("Riprova").assertIsDisplayed()
 
         // When
-        onNodeWithText("✕").performClick()
+        onNodeWithContentDescription("Chiudi avviso di spegnimento").performClick()
 
         // Then
         onNodeWithText("Riprova").assertDoesNotExist()
@@ -199,7 +200,7 @@ class HomeScreenIntegrationTest {
         onNodeWithText("Comfort").assertIsSelected()
 
         // When
-        onNodeWithText("✕").performClick()
+        onNodeWithContentDescription("Chiudi errore di strategia").performClick()
 
         // Then
         onNodeWithText("Strategia non modificata").assertDoesNotExist()
