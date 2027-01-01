@@ -37,13 +37,9 @@ private object NullableDoubleFieldSerializer : NullableFieldSerializer<Double>(D
 
 private object NullableBooleanFieldSerializer : NullableFieldSerializer<Boolean>(Boolean.serializer())
 
-private object NullableStringFieldSerializer : NullableFieldSerializer<String>(String.serializer())
-
 @Serializable
 data class GlobalState(
     val heatingActive: FieldResult<Boolean>,
-    @Serializable(with = NullableStringFieldSerializer::class)
-    val strategy: FieldResult<String?>,
 )
 
 @Serializable

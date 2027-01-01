@@ -18,16 +18,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingApiClient
-import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.api.HomeResponse
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.api.HomeStreamEvent
 import org.agrfesta.sh.ui.api.SetHeatingEnabledResult
-import org.agrfesta.sh.ui.api.SetHeatingStrategyResult
 import org.agrfesta.sh.ui.platform.TokenRepository
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 class HomeViewModel(
     private val homeStreamApiClient: HomeStreamApiClient,
@@ -52,7 +49,6 @@ class HomeViewModel(
 
     private var streamJob: Job? = null
     private var heatingCommandJob: Job? = null
-    private var strategyCommandJob: Job? = null
 
     fun connectStream() {
         if (streamJob?.isActive == true) return
@@ -72,7 +68,6 @@ class HomeViewModel(
                             }
                             is HomeStreamEvent.Unauthorized -> {
                                 heatingCommandJob?.cancel()
-                                strategyCommandJob?.cancel()
                                 emitUnauthorized()
                                 active = false
                             }
@@ -119,33 +114,11 @@ class HomeViewModel(
         }
     }
 
-    fun setHeatingStrategy(strategy: HeatingStrategy) {
-        if (strategyCommandJob?.isActive == true) return
-        strategyCommandJob = scope.launch {
-            val token = tokenRepository.getToken()
-                ?: return@launch rejectToken()
-            updateSuccess { it.copy(pendingStrategy = strategy, failedStrategy = null) }
-            when (val result = resultOrNull(STRATEGY_TIMEOUT) { heatingApiClient.setStrategy(token, strategy) }) {
-                is SetHeatingStrategyResult.Success -> updateSuccess {
-                    it.withStrategy(result.strategy).copy(pendingStrategy = null)
-                }
-                SetHeatingStrategyResult.Unauthorized -> rejectToken()
-                null -> updateSuccess {
-                    it.copy(
-                        pendingStrategy = null,
-                        failedStrategy = strategy.takeUnless { requested -> it.data.makesFailureObsolete(requested) }
-                    )
-                }
-            }
-        }
-    }
-
     /** To call when a request, of this screen or of another one, is answered with `401`. */
     fun rejectToken() {
         // A stream or a command still open with the rejected token would redirect a second time,
         // even after a new login.
         heatingCommandJob?.cancel()
-        strategyCommandJob?.cancel()
         streamJob?.cancel()
         emitUnauthorized()
     }
@@ -156,10 +129,6 @@ class HomeViewModel(
 
     fun dismissSwitchOffWarning() {
         updateSuccess { it.copy(switchOffWarning = null) }
-    }
-
-    fun dismissStrategyFailure() {
-        updateSuccess { it.copy(failedStrategy = null) }
     }
 
     /** Returns null when the backend did not confirm the command within the [timeout]. */
@@ -181,9 +150,6 @@ class HomeViewModel(
 
         // A switch-off waits for the heating evaluation in progress, which can take minutes.
         private val HEATING_TIMEOUT = 3.minutes
-
-        // The backend saves the strategy at once, without waiting for an evaluation.
-        private val STRATEGY_TIMEOUT = 15.seconds
     }
 
     private suspend fun transitionToReconnecting() {
@@ -201,32 +167,19 @@ class HomeViewModel(
 }
 
 // The outcome of a command survives a new event, except when the event makes it obsolete: heating on contradicts a
-// failed switch-on, heating going from off to on ends the warning about the heaters, and a failed strategy change no
-// longer matters when the requested strategy is in place or heating is off.
+// failed switch-on, and heating going from off to on ends the warning about the heaters.
 private fun HomeUiState.withHome(home: HomeResponse): HomeUiState.Success =
     if (this is HomeUiState.Success) copy(
         data = home,
         connectionState = ConnectionState.Connected,
         switchOnFailed = switchOnFailed && !home.isHeatingOn(),
-        switchOffWarning = if (data.isHeatingOff() && home.isHeatingOn()) null else switchOffWarning,
-        failedStrategy = failedStrategy?.takeUnless { home.makesFailureObsolete(it) }
+        switchOffWarning = if (data.isHeatingOff() && home.isHeatingOn()) null else switchOffWarning
     )
     else HomeUiState.Success(data = home)
 
 private fun HomeUiState.Success.withHeatingActive(active: Boolean) =
-    copy(
-        data = data.copy(globalState = data.globalState.copy(heatingActive = FieldResult.Success(active))),
-        failedStrategy = failedStrategy.takeIf { active }
-    )
-
-private fun HomeUiState.Success.withStrategy(strategy: HeatingStrategy) =
-    copy(data = data.copy(globalState = data.globalState.copy(strategy = FieldResult.Success(strategy.name))))
+    copy(data = data.copy(globalState = data.globalState.copy(heatingActive = FieldResult.Success(active))))
 
 private fun HomeResponse.isHeatingOn() = globalState.heatingActive == FieldResult.Success(true)
 
 private fun HomeResponse.isHeatingOff() = globalState.heatingActive == FieldResult.Success(false)
-
-private fun HomeResponse.hasStrategy(strategy: HeatingStrategy) =
-    globalState.strategy == FieldResult.Success(strategy.name)
-
-private fun HomeResponse.makesFailureObsolete(requested: HeatingStrategy) = hasStrategy(requested) || isHeatingOff()

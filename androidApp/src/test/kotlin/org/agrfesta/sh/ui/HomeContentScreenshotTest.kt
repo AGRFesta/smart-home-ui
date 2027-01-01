@@ -17,7 +17,6 @@ import org.agrfesta.sh.ui.api.AreaMeasurements
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.GlobalState
 import org.agrfesta.sh.ui.api.HeatingMeasurements
-import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.api.HomeResponse
 import org.agrfesta.sh.ui.api.HumidityMeasurements
 import org.agrfesta.sh.ui.home.ConnectionState
@@ -56,10 +55,7 @@ class HomeContentScreenshotTest {
     fun homeContent_reconnecting() = runComposeUiTest {
         val uiState = HomeUiState.Success(
             data = HomeResponse(
-                globalState = GlobalState(
-                    heatingActive = FieldResult.Success(true),
-                    strategy = FieldResult.Success("COMFORT")
-                ),
+                globalState = GlobalState(heatingActive = FieldResult.Success(true)),
                 areas = listOf(
                     Area(
                         id = "living-room",
@@ -91,10 +87,7 @@ class HomeContentScreenshotTest {
         )
         val uiState = HomeUiState.Success(
             data = HomeResponse(
-                globalState = GlobalState(
-                    heatingActive = FieldResult.Success(true),
-                    strategy = FieldResult.Success("COMFORT")
-                ),
+                globalState = GlobalState(heatingActive = FieldResult.Success(true)),
                 areas = listOf(
                     Area(
                         id = "living-room",
@@ -127,10 +120,7 @@ class HomeContentScreenshotTest {
     fun homeContent_success() = runComposeUiTest {
         val uiState = HomeUiState.Success(
             data = HomeResponse(
-                globalState = GlobalState(
-                    heatingActive = FieldResult.Success(true),
-                    strategy = FieldResult.Success("COMFORT")
-                ),
+                globalState = GlobalState(heatingActive = FieldResult.Success(true)),
                 areas = listOf(
                     Area(
                         id = "living-room",
@@ -261,35 +251,6 @@ class HomeContentScreenshotTest {
         onRoot().captureRoboImage()
     }
 
-    @Test
-    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
-    fun homeContent_noStrategy() = runComposeUiTest {
-        setContent {
-            PikestaTheme { Surface { HomeContent(uiState = homeWithHeating(true, strategy = null)) } }
-        }
-        onRoot().captureRoboImage()
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
-    fun homeContent_changingStrategy() = runComposeUiTest {
-        val uiState = homeWithHeating(true).copy(pendingStrategy = HeatingStrategy.ECONOMY)
-        setContent {
-            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
-        }
-        onRoot().captureRoboImage()
-    }
-
-    @Test
-    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
-    fun homeContent_strategyChangeFailed() = runComposeUiTest {
-        val uiState = homeWithHeating(true).copy(failedStrategy = HeatingStrategy.ECONOMY)
-        setContent {
-            PikestaTheme { Surface { HomeContent(uiState = uiState) } }
-        }
-        onRoot().captureRoboImage()
-    }
-
     // The alert and a value not available have two different icons, as they can be on the same card.
     @Test
     @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
@@ -320,10 +281,7 @@ class HomeContentScreenshotTest {
         )
         val uiState = HomeUiState.Success(
             data = HomeResponse(
-                globalState = GlobalState(
-                    heatingActive = FieldResult.Success(true),
-                    strategy = FieldResult.Failure("error")
-                ),
+                globalState = GlobalState(heatingActive = FieldResult.Success(true)),
                 areas = listOf(unreadable, absent)
             )
         )
@@ -369,12 +327,9 @@ class HomeContentScreenshotTest {
         onNode(isDialog()).captureRoboImage()
     }
 
-    private fun homeWithHeating(active: Boolean, strategy: String? = "COMFORT") = HomeUiState.Success(
+    private fun homeWithHeating(active: Boolean) = HomeUiState.Success(
         data = HomeResponse(
-            globalState = GlobalState(
-                heatingActive = FieldResult.Success(active),
-                strategy = FieldResult.Success(strategy)
-            ),
+            globalState = GlobalState(heatingActive = FieldResult.Success(active)),
             areas = listOf(anArea("Soggiorno", FieldResult.Success(19.5), FieldResult.Success(21.0)))
         )
     )
@@ -383,10 +338,7 @@ class HomeContentScreenshotTest {
     // above it (not highlighted).
     private val targetTemperatureUiState = HomeUiState.Success(
         data = HomeResponse(
-            globalState = GlobalState(
-                heatingActive = FieldResult.Success(true),
-                strategy = FieldResult.Success("COMFORT")
-            ),
+            globalState = GlobalState(heatingActive = FieldResult.Success(true)),
             areas = listOf(
                 anArea("Soggiorno", FieldResult.Success(19.53), FieldResult.Success(21.25)),
                 anArea("Cantina", FieldResult.Success(14.0), FieldResult.Success(null)),

@@ -188,10 +188,7 @@ class AreaDetailActivityTest {
     }
 
     private fun aHome(temperature: Double) = HomeResponse(
-        globalState = GlobalState(
-            heatingActive = FieldResult.Success(true),
-            strategy = FieldResult.Success("COMFORT")
-        ),
+        globalState = GlobalState(heatingActive = FieldResult.Success(true)),
         areas = listOf(
             Area(
                 id = "living-room",

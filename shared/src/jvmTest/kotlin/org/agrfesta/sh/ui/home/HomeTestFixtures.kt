@@ -13,10 +13,8 @@ fun aHomeResponse() = HomeResponse(
     areas = emptyList()
 )
 
-fun aGlobalState(
-    heatingActive: FieldResult<Boolean> = FieldResult.Success(false),
-    strategy: FieldResult<String?> = FieldResult.Success(null),
-) = GlobalState(heatingActive = heatingActive, strategy = strategy)
+fun aGlobalState(heatingActive: FieldResult<Boolean> = FieldResult.Success(false)) =
+    GlobalState(heatingActive = heatingActive)
 
 fun anArea(
     id: String = "test-area-id",

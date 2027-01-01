@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.kotest.assertions.withClue
-import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
 import org.agrfesta.sh.ui.api.FieldResult
 import kotlin.test.Test
@@ -143,38 +142,6 @@ class HomeContentNarrowScreenTest {
             // Then
             onNodeWithText("Riscaldamento", useUnmergedTree = true).assertWholeOnOneLine(screenWidth)
         }
-
-    @Test
-    fun `should give both strategies the same text size on a 300 dp screen with the font at 200 percent`() =
-        runComposeUiTest {
-            // Given
-            val screenWidth = 300.dp
-            val uiState = HomeUiState.Success(
-                data = aHomeResponse().copy(
-                    globalState = aGlobalState(
-                        heatingActive = FieldResult.Success(true),
-                        strategy = FieldResult.Success("COMFORT")
-                    )
-                )
-            )
-
-            // When
-            setContent {
-                val density = LocalDensity.current.density
-                CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
-                    Box(modifier = Modifier.size(width = screenWidth, height = 2000.dp)) {
-                        HomeContent(uiState = uiState)
-                    }
-                }
-            }
-
-            // Then
-            val economy = onNodeWithText("Risparmio", useUnmergedTree = true).drawnTextSize()
-            val comfort = onNodeWithText("Comfort", useUnmergedTree = true).drawnTextSize()
-            withClue("Risparmio at $economy, Comfort at $comfort") {
-                economy shouldBe (comfort plusOrMinus 0.5f)
-            }
-        }
 }
 
 /** The text is on the screen and nothing of it is cut, though it may wrap. */
@@ -200,9 +167,3 @@ private fun SemanticsNodeInteraction.assertInside(screenWidth: Dp): SemanticsNod
     }
     return this
 }
-
-/**
- * How large the text of this one-line node is drawn, as the distance of its baseline from the top: the
- * height of the line stays the same when the text shrinks to fit, while its baseline moves up.
- */
-private fun SemanticsNodeInteraction.drawnTextSize(): Float = textLayout().firstBaseline

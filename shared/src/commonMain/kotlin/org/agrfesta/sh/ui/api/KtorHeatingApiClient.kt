@@ -23,10 +23,6 @@ private data class HeatingEnabledResponse(
     val failedHeaters: List<String> = emptyList(),
 )
 
-/** The request and the response have the same shape. */
-@Serializable
-private data class HeatingStrategyBody(val strategy: HeatingStrategy)
-
 class KtorHeatingApiClient(
     private val baseUrl: String,
     private val httpClient: HttpClient = defaultCommandHttpClient(),
@@ -39,15 +35,6 @@ class KtorHeatingApiClient(
                 SetHeatingEnabledResult.Success(enabled = saved.enabled, failedHeaters = saved.failedHeaters)
             }
             HttpStatusCode.Unauthorized -> SetHeatingEnabledResult.Unauthorized
-            else -> throw RuntimeException("Unexpected status: ${response.status}")
-        }
-    }
-
-    override suspend fun setStrategy(token: String, strategy: HeatingStrategy): SetHeatingStrategyResult {
-        val response = putCommand("/heating/strategy", token, HeatingStrategyBody(strategy))
-        return when (response.status) {
-            HttpStatusCode.OK -> SetHeatingStrategyResult.Success(response.body<HeatingStrategyBody>().strategy)
-            HttpStatusCode.Unauthorized -> SetHeatingStrategyResult.Unauthorized
             else -> throw RuntimeException("Unexpected status: ${response.status}")
         }
     }
