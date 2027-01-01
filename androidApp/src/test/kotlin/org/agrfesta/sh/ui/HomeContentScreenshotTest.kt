@@ -178,6 +178,39 @@ class HomeContentScreenshotTest {
         onRoot().captureRoboImage()
     }
 
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-xxhdpi")
+    fun homeContent_heaterOn() = captureHeaterOn()
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
+    fun homeContent_heaterOn_dark() = captureHeaterOn()
+
+    @Test
+    @Config(qualifiers = "w320dp-h1000dp-port-xxhdpi")
+    fun homeContent_heaterOn_largeFont() = captureHeaterOn(fontScale = 2f)
+
+    // Each case of the heater: on, on with alerts and above the target, not known like the alerts, off below the target.
+    private fun captureHeaterOn(fontScale: Float = 1f) = runComposeUiTest {
+        val twoAlerts = FieldResult.Success(listOf("BATTERY_LOW", "UNREACHABLE"))
+        val areas = listOf(
+            anArea("Soggiorno", FieldResult.Success(19.5), FieldResult.Success(21.0), FieldResult.Success(true)),
+            anArea("Bagno", FieldResult.Success(21.0), FieldResult.Success(20.0), FieldResult.Success(true))
+                .copy(activeAlerts = twoAlerts),
+            anArea("Cucina", FieldResult.Success(19.5), FieldResult.Success(21.0), FieldResult.Failure("error"))
+                .copy(activeAlerts = FieldResult.Failure("error")),
+            anArea("Camera", FieldResult.Success(19.5), FieldResult.Success(20.0), FieldResult.Success(false))
+        )
+        val uiState = homeWithHeating(true).let { it.copy(data = it.data.copy(areas = areas)) }
+        setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, fontScale)) {
+                PikestaTheme { Surface { HomeContent(uiState = uiState) } }
+            }
+        }
+        onRoot().captureRoboImage()
+    }
+
     // A phone in landscape: one column, at most 600 dp wide and centred.
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xxhdpi")
@@ -368,13 +401,15 @@ class HomeContentScreenshotTest {
         name: String,
         currentTemperature: FieldResult<Double?>,
         targetTemperature: FieldResult<Double?>,
+        heaterOn: FieldResult<Boolean?> = FieldResult.Success(null),
     ) = Area(
         id = name,
         name = name,
         measurements = AreaMeasurements(
             heating = HeatingMeasurements(
                 currentTemperature = currentTemperature,
-                targetTemperature = targetTemperature
+                targetTemperature = targetTemperature,
+                heaterOn = heaterOn
             ),
             humidity = HumidityMeasurements(relative = FieldResult.Success(0.45))
         )

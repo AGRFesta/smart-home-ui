@@ -35,6 +35,8 @@ private open class NullableFieldSerializer<T : Any>(valueSerializer: KSerializer
 
 private object NullableDoubleFieldSerializer : NullableFieldSerializer<Double>(Double.serializer())
 
+private object NullableBooleanFieldSerializer : NullableFieldSerializer<Boolean>(Boolean.serializer())
+
 private object NullableStringFieldSerializer : NullableFieldSerializer<String>(String.serializer())
 
 @Serializable
@@ -51,6 +53,9 @@ data class HeatingMeasurements(
     // Null when the area has no heater or no temperature setting; a missing key reads the same way.
     @Serializable(with = NullableDoubleFieldSerializer::class)
     val targetTemperature: FieldResult<Double?> = FieldResult.Success(null),
+    // Null when the area has no heater; a missing key, from a backend older than v1.6, reads the same way.
+    @Serializable(with = NullableBooleanFieldSerializer::class)
+    val heaterOn: FieldResult<Boolean?> = FieldResult.Success(null),
 )
 
 @Serializable

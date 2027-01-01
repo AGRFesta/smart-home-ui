@@ -12,6 +12,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -68,6 +69,52 @@ class HomeContentNarrowScreenTest {
             onNode(hasText("2") and hasParent(hasTestTag("area_alert_indicator")), useUnmergedTree = true)
                 .assertWholeOnOneLine(screenWidth)
             onNodeWithText("45%", useUnmergedTree = true).assertWholeOnOneLine(screenWidth)
+            onNodeWithText("19.75°", useUnmergedTree = true).assertWholeOnOneLine(screenWidth)
+            onNodeWithText("21.25°", useUnmergedTree = true).assertWholeOnOneLine(screenWidth)
+        }
+
+    @Test
+    fun `should show the name, the flame and the alerts of a heated area whole on a 320 dp screen with the font at 200 percent`() =
+        runComposeUiTest {
+            // Given
+            val screenWidth = 320.dp
+            val longName = "Videosorveglianza"
+            val uiState = HomeUiState.Success(
+                data = aHomeResponse().copy(
+                    globalState = aGlobalState(heatingActive = FieldResult.Success(true)),
+                    areas = listOf(
+                        anArea(
+                            name = longName,
+                            activeAlerts = FieldResult.Success(listOf("BATTERY_LOW", "UNREACHABLE")),
+                            measurements = anAreaMeasurements(
+                                heating = aHeatingMeasurements(
+                                    currentTemperature = FieldResult.Success(19.75),
+                                    targetTemperature = FieldResult.Success(21.25),
+                                    heaterOn = FieldResult.Success(true)
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+
+            // When
+            setContent {
+                val density = LocalDensity.current.density
+                CompositionLocalProvider(LocalDensity provides Density(density, fontScale = 2f)) {
+                    Box(modifier = Modifier.size(width = screenWidth, height = 2000.dp)) {
+                        HomeContent(uiState = uiState)
+                    }
+                }
+            }
+
+            // Then
+            onNodeWithText(longName, useUnmergedTree = true).assertWholeOnOneLine(screenWidth)
+            onNodeWithContentDescription("Riscaldamento acceso", useUnmergedTree = true)
+                .assertIsDisplayed().assertInside(screenWidth)
+            onNodeWithTag("area_alert_indicator", useUnmergedTree = true).assertIsDisplayed().assertInside(screenWidth)
+            onNode(hasText("2") and hasParent(hasTestTag("area_alert_indicator")), useUnmergedTree = true)
+                .assertWholeOnOneLine(screenWidth)
             onNodeWithText("19.75°", useUnmergedTree = true).assertWholeOnOneLine(screenWidth)
             onNodeWithText("21.25°", useUnmergedTree = true).assertWholeOnOneLine(screenWidth)
         }

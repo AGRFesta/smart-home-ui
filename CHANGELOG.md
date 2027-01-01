@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The dashboard and the detail of an area show a flame where the heating is on right now, whatever the target and even
+  with heating off. A flame with an error mark takes its place when the state of the heater is not available, and a
+  screen reader names both (`Riscaldamento acceso`, `Stato del termostato non disponibile`). In the
+  detail a text next to the icon says the same to everyone. It needs the backend v1.6: with an older one the flame
+  never appears (#60).
+
+### Changed
+
+- On the dashboard, the alert icon of an area goes below the name when the two do not fit on one line, in place of
+  narrowing the name (#60).
+
 ## [1.4.0] - 2026-12-15
 
 ### Added

@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
+import org.jetbrains.compose.resources.DrawableResource
 import smart_home_ui.shared.generated.resources.Res
 import smart_home_ui.shared.generated.resources.ic_error
 
@@ -16,11 +17,17 @@ import smart_home_ui.shared.generated.resources.ic_error
  *
  * [description] is what a screen reader says: null when a text next to the warning already says it.
  * [style] is the one of the text it stands with, so that it has the same height.
+ * [icon] tells which value is missing, where its place alone does not.
  */
 @Composable
-internal fun FieldWarning(tag: String, description: String?, style: TextStyle = LocalTextStyle.current) {
+internal fun FieldWarning(
+    tag: String,
+    description: String?,
+    style: TextStyle = LocalTextStyle.current,
+    icon: DrawableResource = Res.drawable.ic_error,
+) {
     TextIcon(
-        icon = Res.drawable.ic_error,
+        icon = icon,
         style = style,
         tint = MaterialTheme.colorScheme.error,
         modifier = Modifier.testTag(tag).clearAndSetSemantics {
