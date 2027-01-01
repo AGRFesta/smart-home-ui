@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2027-01-01
+
 ### Added
 
 - The dashboard and the detail of an area show a flame where the heating is on right now, whatever the target and even
@@ -192,7 +194,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - App version and API version shown in the home screen footer (#8).
 - Android release pipeline via GitHub Actions (#10).
 
-[unreleased]: https://github.com/AGRFesta/smart-home-ui/compare/v1.4.0...HEAD
+[unreleased]: https://github.com/AGRFesta/smart-home-ui/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/AGRFesta/smart-home-ui/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/AGRFesta/smart-home-ui/compare/v1.2.0...v1.3.0

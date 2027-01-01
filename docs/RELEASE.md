@@ -49,7 +49,7 @@ An emulator works too, if its camera can read the QR code of the token.
 
 ## 5. Commit and tag
 
-- Commit everything with the message `bump version to vX.Y.Z`.
+- Commit everything with the message `release vX.Y.Z`.
 - Tag the release commit: `git tag vX.Y.Z`.
 
 ## 6. Publish
