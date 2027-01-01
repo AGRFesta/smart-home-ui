@@ -142,6 +142,72 @@ class KtorHeatingApiClientTest {
         // Then
         exception.message shouldBe "Unexpected status: 500 Internal Server Error"
     }
+
+    @Test
+    fun `fetchProfiles reads the profiles with the token, in the order of the backend, also when there is none`() = runTest {
+        // Given
+        val sentRequests = mutableListOf<HttpRequestData>()
+        val bodies = ArrayDeque(
+            listOf(
+                """
+                    [
+                      { "id": "frost-id", "name": "Antigelo", "defaultTemperature": 7.0, "intervals": [] },
+                      {
+                        "id": "work-id",
+                        "name": "Lavoro",
+                        "defaultTemperature": 18.0,
+                        "intervals": [
+                          { "temperature": 21.0, "startTime": "07:00", "endTime": "09:00", "days": ["MONDAY"] }
+                        ]
+                      }
+                    ]
+                """.trimIndent(),
+                "[]"
+            )
+        )
+        val sut = testClient(MockEngine { request ->
+            sentRequests += request
+            respondJson(bodies.removeFirst())
+        })
+
+        // When
+        val profiles = sut.fetchProfiles(token = "my-secret-token")
+        val noProfiles = sut.fetchProfiles(token = "my-secret-token")
+
+        // Then
+        val request = sentRequests.first()
+        request.method shouldBe HttpMethod.Get
+        request.url.toString() shouldBe "http://test/heating/profiles"
+        request.headers[HttpHeaders.Authorization] shouldBe "Bearer my-secret-token"
+        profiles shouldBe HeatingProfilesResult.Success(
+            listOf(HeatingProfile(id = "frost-id", name = "Antigelo"), HeatingProfile(id = "work-id", name = "Lavoro"))
+        )
+        noProfiles shouldBe HeatingProfilesResult.Success(emptyList())
+    }
+
+    @Test
+    fun `fetchProfiles returns Unauthorized when the backend rejects the token`() = runTest {
+        // Given
+        val sut = testClient(MockEngine { respond(content = "", status = HttpStatusCode.Unauthorized) })
+
+        // When
+        val result = sut.fetchProfiles(token = "rejected-token")
+
+        // Then
+        result shouldBe HeatingProfilesResult.Unauthorized
+    }
+
+    @Test
+    fun `fetchProfiles fails when the backend answers with any other status`() = runTest {
+        // Given
+        val sut = testClient(MockEngine { respondJson("[]", status = HttpStatusCode.InternalServerError) })
+
+        // When
+        val exception = assertFailsWith<RuntimeException> { sut.fetchProfiles(token = "any-token") }
+
+        // Then
+        exception.message shouldBe "Unexpected status: 500 Internal Server Error"
+    }
 }
 
 private fun MockRequestHandleScope.respondJson(body: String, status: HttpStatusCode = HttpStatusCode.OK) = respond(
@@ -153,6 +219,6 @@ private fun MockRequestHandleScope.respondJson(body: String, status: HttpStatusC
 private fun testClient(engine: MockEngine) = KtorHeatingApiClient(
     baseUrl = "http://test",
     httpClient = HttpClient(engine) {
-        install(ContentNegotiation) { json() }
+        install(ContentNegotiation) { json(lenientJson) }
     }
 )

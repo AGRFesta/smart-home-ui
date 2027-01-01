@@ -21,12 +21,16 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.agrfesta.sh.ui.api.AreaApiClient
+import org.agrfesta.sh.ui.api.AreaHeatingProfileResult
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingApiClient
+import org.agrfesta.sh.ui.api.HeatingProfile
+import org.agrfesta.sh.ui.api.HeatingProfilesResult
 import org.agrfesta.sh.ui.api.HeatingSchedule
 import org.agrfesta.sh.ui.api.HeatingScheduleResult
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.api.HomeStreamEvent
+import org.agrfesta.sh.ui.api.SetAreaHeatingProfileResult
 import org.agrfesta.sh.ui.api.TimeOfDay
 import org.agrfesta.sh.ui.api.Weekday
 import org.agrfesta.sh.ui.area.AreaDetailViewModel
@@ -49,16 +53,23 @@ class AreaDetailNavigationTest {
     }
     private val areaApiClient = mockk<AreaApiClient>().also {
         coEvery { it.fetchHeatingSchedule("test-token", "living-room") } returns aSchedule(temperature = 18.0)
+        coEvery { it.fetchHeatingProfile("test-token", "living-room") } returns
+            AreaHeatingProfileResult.Success(profileId = null)
+    }
+    private val heatingApiClient = mockk<HeatingApiClient>().also {
+        coEvery { it.fetchProfiles("test-token") } returns HeatingProfilesResult.Success(emptyList())
     }
     private val tokenRepository = mockk<TokenRepository>().also { every { it.getToken() } returns "test-token" }
     private val authViewModel = AuthViewModel(tokenRepository, testScope)
     private val homeViewModel =
-        HomeViewModel(homeStreamApiClient, mockk<HeatingApiClient>(), tokenRepository, testScope)
+        HomeViewModel(homeStreamApiClient, heatingApiClient, tokenRepository, testScope)
     private val areaDetailViewModelFactory = AreaDetailViewModelFactory { areaId, _ ->
         AreaDetailViewModel(
             areaId = areaId,
             homeUiState = homeViewModel.uiState,
+            homeUpdates = homeViewModel.homeUpdates,
             areaApiClient = areaApiClient,
+            heatingApiClient = heatingApiClient,
             tokenRepository = tokenRepository,
             clock = { WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15)) },
             onTokenRejected = homeViewModel::rejectToken,
@@ -173,6 +184,47 @@ class AreaDetailNavigationTest {
         onAllNodesWithText("18°").assertCountEquals(0)
     }
 
+    @Test
+    fun `should show the chosen profile and its schedule after the confirmation of the backend`() = runComposeUiTest {
+        // Given
+        areaFollowsWork()
+        streamSendsLivingRoom(temperature = 19.5)
+        coEvery { areaApiClient.followHeatingProfile("test-token", "living-room", "frost") } returns
+            SetAreaHeatingProfileResult.Success
+        setContent { NavGraph() }
+        onNodeWithText("Soggiorno").performClick()
+        onAllNodesWithText("18°").onFirst().assertIsDisplayed()
+        coEvery { areaApiClient.fetchHeatingSchedule("test-token", "living-room") } returns aSchedule(temperature = 7.0)
+
+        // When
+        onNodeWithText("Lavoro").performClick()
+        onNodeWithText("Antigelo").performClick()
+
+        // Then
+        onNodeWithText("Antigelo").assertIsDisplayed()
+        onNodeWithText("Lavoro").assertDoesNotExist()
+        onAllNodesWithText("7°").onFirst().assertIsDisplayed()
+        onAllNodesWithText("18°").assertCountEquals(0)
+    }
+
+    @Test
+    fun `should ask for the access when the token is rejected while choosing a profile`() = runComposeUiTest {
+        // Given
+        areaFollowsWork()
+        streamSendsLivingRoom(temperature = 19.5)
+        coEvery { areaApiClient.followHeatingProfile("test-token", "living-room", "frost") } returns
+            SetAreaHeatingProfileResult.Unauthorized
+        setContent { NavGraph() }
+        onNodeWithText("Soggiorno").performClick()
+
+        // When
+        onNodeWithText("Lavoro").performClick()
+        onNodeWithText("Antigelo").performClick()
+
+        // Then
+        onNodeWithTag("auth_screen").assertIsDisplayed()
+    }
+
     @Composable
     private fun NavGraph() = AppNavGraph(
         authViewModel = authViewModel,
@@ -187,11 +239,20 @@ class AreaDetailNavigationTest {
             measurements = anAreaMeasurements(
                 heating = aHeatingMeasurements(
                     currentTemperature = FieldResult.Success(temperature),
-                    targetTemperature = FieldResult.Success(18.0)
+                    targetTemperature = FieldResult.Success(18.0),
+                    heaterOn = FieldResult.Success(false)
                 )
             )
         )
         stream.tryEmit(HomeStreamEvent.Data(aHomeResponse().copy(areas = listOf(livingRoom))))
+    }
+
+    private fun areaFollowsWork() {
+        coEvery { heatingApiClient.fetchProfiles("test-token") } returns HeatingProfilesResult.Success(
+            listOf(HeatingProfile(id = "frost", name = "Antigelo"), HeatingProfile(id = "work", name = "Lavoro"))
+        )
+        coEvery { areaApiClient.fetchHeatingProfile("test-token", "living-room") } returns
+            AreaHeatingProfileResult.Success(profileId = "work")
     }
 
     private fun aSchedule(temperature: Double) =

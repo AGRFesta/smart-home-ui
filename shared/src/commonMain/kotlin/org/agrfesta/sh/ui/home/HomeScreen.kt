@@ -65,7 +65,9 @@ import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
 import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.components.AppHeader
+import org.agrfesta.sh.ui.components.CommandWait
 import org.agrfesta.sh.ui.components.CurrentTemperature
+import org.agrfesta.sh.ui.components.DismissButton
 import org.agrfesta.sh.ui.components.FieldWarning
 import org.agrfesta.sh.ui.components.HeaterOnSign
 import org.agrfesta.sh.ui.components.HumidityRow
@@ -75,7 +77,6 @@ import org.agrfesta.sh.ui.components.TextIcon
 import org.agrfesta.sh.ui.components.isBelowTarget
 import org.agrfesta.sh.ui.theme.heating
 import smart_home_ui.shared.generated.resources.Res
-import smart_home_ui.shared.generated.resources.ic_close
 import smart_home_ui.shared.generated.resources.ic_warning
 import kotlin.math.floor
 
@@ -197,20 +198,6 @@ private fun HeatingRow(
 }
 
 @Composable
-private fun CommandWait(text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium
-        )
-    }
-}
-
-@Composable
 private fun SwitchOnFailureMessage(onDismiss: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -245,13 +232,6 @@ private fun SwitchOffWarningMessage(
             TextButton(onClick = onRetry, enabled = retryEnabled) { Text(text = "Riprova") }
             DismissButton(description = "Chiudi avviso di spegnimento", onClick = onDismiss)
         }
-    }
-}
-
-@Composable
-private fun DismissButton(description: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
-        TextIcon(icon = Res.drawable.ic_close, description = description)
     }
 }
 

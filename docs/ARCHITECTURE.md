@@ -248,7 +248,11 @@ User taps an area row in HomeContent
 AppNavGraph navigates to Routes.AREA_DETAIL ("areas/{areaId}")
   └── AreaDetailViewModelFactory creates one AreaDetailViewModel per opening
         ├── values of the area  → taken from HomeViewModel.uiState: no second stream
-        └── AreaApiClient.fetchHeatingSchedule(token, areaId), once per opening
+        ├── AreaApiClient.fetchHeatingProfile + HeatingApiClient.fetchProfiles, once per opening
+        │     ├── both answer   → ProfileUiState.Loaded
+        │     ├── Unauthorized  → as below
+        │     └── error         → ProfileUiState.Unavailable, with a retry
+        └── AreaApiClient.fetchHeatingSchedule(token, areaId), once per opening and after each confirmed choice
               ├── Success       → the spans of each day; the one in progress follows WeekClock
               ├── Unauthorized  → HomeViewModel.rejectToken(), then the Unauthorized Redirect Flow
               ├── AreaNotFound  → closeEvent: back to Routes.HOME
@@ -260,6 +264,17 @@ user goes back. A stream event without the area emits `closeEvent` too.
 
 The detail also calls `HomeViewModel.connectStream()`: Android can close the app in the background and reopen
 it on the detail, without passing from the dashboard.
+
+`AreaDetailViewModel.chooseProfile(profileId)` sends a choice at once and gives up after 15 seconds. The profile in
+view changes only when the backend confirms it, and then the schedule is read again. After a choice of no profile the
+backend would answer with a default schedule that looks like a real one, so the schedule is read only when an event of
+the stream brings a target. `HomeViewModel.homeUpdates` gives every event: `uiState`, a `StateFlow`, says nothing when
+an event repeats the values of the previous one.
+
+`KtorAreaApiClient` uses `defaultCommandHttpClient()` too, so the 15 seconds of the ViewModel are the deadline for an
+answer. Only opening the connection keeps the default timeout of the engine.
+
+An area with `heaterOn` `null` has no heater: its detail shows neither the profile nor the schedule.
 
 `DaySchedule.kt` turns the weekly schedule into the spans of a day, with no Compose or platform dependency.
 Days and times use `Weekday` and `TimeOfDay`, because `java.time` is not available on the minimum Android version.

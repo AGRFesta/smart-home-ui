@@ -14,9 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   screen reader names both (`Riscaldamento acceso`, `Stato del termostato non disponibile`). In the
   detail a text next to the icon says the same to everyone. It needs the backend v1.6: with an older one the flame
   never appears (#60).
+- The detail of an area shows the heating profile that the area follows, and lets the user choose another one from a
+  list: the schedule below changes with it. `Nessun profilo`, which stops heating the area, asks for a confirmation.
+  A choice that the backend does not confirm leaves the previous profile, with a message, and that profile can be
+  chosen again to be sure that the area follows it. It needs the backend v1.6 (#58).
 
 ### Changed
 
+- The detail of an area without a heater shows no schedule, even when the area has one, because it would have no effect.
+  With a backend older than v1.6 no area shows its schedule (#58).
 - On the dashboard, the alert icon of an area goes below the name when the two do not fit on one line, in place of
   narrowing the name (#60).
 
