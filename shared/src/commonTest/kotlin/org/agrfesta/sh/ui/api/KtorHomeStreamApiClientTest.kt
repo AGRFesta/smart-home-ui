@@ -190,6 +190,70 @@ class KtorHomeStreamApiClientTest {
     }
 
     @Test
+    fun `streamHome emits Data event for an area whose heater is on`() = runTest {
+        // Given
+        val sut = testClient(sseEngine(homeJsonWithHeaterOn("""{"type":"success","value":true}""")))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        event.heaterOnOfTheOnlyArea() shouldBe FieldResult.Success(true)
+    }
+
+    @Test
+    fun `streamHome emits Data event for an area without a heater, whose heaterOn is null`() = runTest {
+        // Given
+        val sut = testClient(sseEngine(homeJsonWithHeaterOn("""{"type":"success","value":null}""")))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        event.heaterOnOfTheOnlyArea() shouldBe FieldResult.Success(null)
+    }
+
+    @Test
+    fun `streamHome emits Data event for an area whose heater is off`() = runTest {
+        // Given
+        val sut = testClient(sseEngine(homeJsonWithHeaterOn("""{"type":"success","value":false}""")))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        event.heaterOnOfTheOnlyArea() shouldBe FieldResult.Success(false)
+    }
+
+    @Test
+    fun `streamHome emits Data event for an area whose heater state is not known`() = runTest {
+        // Given
+        val sut = testClient(sseEngine(homeJsonWithHeaterOn("""{"type":"failure","error":"unknown state"}""")))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        event.heaterOnOfTheOnlyArea() shouldBe FieldResult.Failure("unknown state")
+    }
+
+    @Test
+    fun `streamHome emits Data event for an area without the heaterOn field, as if it had no heater`() = runTest {
+        // Given
+        val responseJson =
+            """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},""" +
+            """"areas":[{"id":"living-room","name":"Soggiorno","measurements":{"heating":{""" +
+            """"currentTemperature":{"type":"success","value":19.5},"targetTemperature":{"type":"success","value":21.0}}}}]}"""
+        val sut = testClient(sseEngine(responseJson))
+
+        // When
+        val event = sut.streamHome("any-token").single()
+
+        // Then
+        event.heaterOnOfTheOnlyArea() shouldBe FieldResult.Success(null)
+    }
+
+    @Test
     fun `streamHome emits Data event for an area whose relative humidity is null`() = runTest {
         // Given
         val responseJson =
@@ -303,3 +367,12 @@ private fun sseEngine(json: String) = MockEngine {
         headers = headersOf(HttpHeaders.ContentType, "text/event-stream")
     )
 }
+
+private fun homeJsonWithHeaterOn(heaterOn: String) =
+    """{"globalState":{"heatingActive":{"type":"success","value":true},"strategy":{"type":"success","value":"COMFORT"}},""" +
+        """"areas":[{"id":"living-room","name":"Soggiorno","measurements":{"heating":{""" +
+        """"currentTemperature":{"type":"success","value":19.5},"targetTemperature":{"type":"success","value":21.0},""" +
+        """"heaterOn":$heaterOn}}}]}"""
+
+private fun HomeStreamEvent.heaterOnOfTheOnlyArea() =
+    assertIs<HomeStreamEvent.Data>(this).homeResponse.areas.single().measurements.heating?.heaterOn

@@ -125,6 +125,34 @@ class HomeScreenIntegrationTest {
     }
 
     @Test
+    fun `should remove the signal of the heating when the stream reports that the heater went off`() = runComposeUiTest {
+        // Given
+        val heaterOn = aHomeWithHeater(on = true)
+        val stream = MutableStateFlow<HomeStreamEvent>(HomeStreamEvent.Data(heaterOn))
+        every { homeStreamApiClient.streamHome("test-token") } returns stream
+        setContent { HomeScreen(viewModel = viewModel) }
+        onNodeWithContentDescription("Riscaldamento acceso", useUnmergedTree = true).assertIsDisplayed()
+
+        // When
+        stream.value = HomeStreamEvent.Data(aHomeWithHeater(on = false))
+
+        // Then
+        onNodeWithText("Soggiorno").assertIsDisplayed()
+        onNodeWithContentDescription("Riscaldamento acceso", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun aHomeWithHeater(on: Boolean) = aHomeResponse().copy(
+        areas = listOf(
+            anArea(
+                name = "Soggiorno",
+                measurements = anAreaMeasurements(
+                    heating = aHeatingMeasurements(heaterOn = FieldResult.Success(on))
+                )
+            )
+        )
+    )
+
+    @Test
     fun `should switch heating on when the user confirms and the backend accepts`() = runComposeUiTest {
         // Given
         streamShowsHeating(active = false)

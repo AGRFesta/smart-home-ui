@@ -1,5 +1,7 @@
 package org.agrfesta.sh.ui.area
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +43,9 @@ import org.agrfesta.sh.ui.home.aHeatingMeasurements
 import org.agrfesta.sh.ui.home.aHumidityMeasurements
 import org.agrfesta.sh.ui.home.anArea
 import org.agrfesta.sh.ui.home.anAreaMeasurements
+import org.agrfesta.sh.ui.home.textColor
 import org.agrfesta.sh.ui.theme.PikestaTheme
+import org.agrfesta.sh.ui.theme.heating
 
 @OptIn(ExperimentalTestApi::class)
 class AreaDetailContentTest {
@@ -64,6 +68,98 @@ class AreaDetailContentTest {
         onNodeWithText("Soggiorno").assertIsDisplayed()
         onNodeWithText("45%").assertIsDisplayed()
         onNodeWithText("19.5°").assertIsDisplayed()
+    }
+
+    @Test
+    fun `should tell that the heating is on now only when the heater is on, and read it once`() = runComposeUiTest {
+        // Given
+        val cases = listOf(
+            FieldResult.Success(true) to listOf("Riscaldamento acceso"),
+            FieldResult.Success(false) to emptyList(),
+            FieldResult.Success(null) to emptyList()
+        )
+        var uiState by mutableStateOf(aDetail())
+        setContent { AreaDetailContent(uiState = uiState) }
+
+        cases.forEach { (heaterOn, expectedReadings) ->
+            withClue(heaterOn) {
+                // When
+                uiState = aDetail(area = anAreaWithHeater(heaterOn))
+                waitForIdle()
+
+                // Then
+                onAllNodes(hasText("Acceso ora"), useUnmergedTree = true).readings() shouldBe expectedReadings
+                onAllNodes(hasContentDescription("Riscaldamento acceso"), useUnmergedTree = true).readings() shouldBe
+                    expectedReadings
+                onNodeWithText("Stato del termostato non disponibile").assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
+    fun `should tell by a text, read once, that the heater state is not available`() = runComposeUiTest {
+        // Given
+        val uiState = aDetail(area = anAreaWithHeater(FieldResult.Failure("unknown state")))
+
+        // When
+        setContent { AreaDetailContent(uiState = uiState) }
+
+        // Then
+        onNodeWithTag("heater_on_warning", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("Stato del termostato non disponibile").assertIsDisplayed()
+        // The icon next to the text says nothing more.
+        onNodeWithContentDescription("Stato del termostato non disponibile", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("Acceso ora").assertDoesNotExist()
+    }
+
+    @Test
+    fun `should highlight the target without the signal when the area is below it and the heater is off`() = runComposeUiTest {
+        // Given
+        val uiState = aDetail(area = anAreaWithTarget20(currentTemperature = 19.5, heaterOn = false))
+        lateinit var colors: ColorScheme
+
+        // When
+        setContent {
+            colors = MaterialTheme.colorScheme
+            AreaDetailContent(uiState = uiState)
+        }
+
+        // Then
+        onNodeWithContentDescription("Obiettivo 20.0°").textColor() shouldBe colors.heating
+        onNodeWithText("Acceso ora").assertDoesNotExist()
+    }
+
+    @Test
+    fun `should tell that the heating is on even when the area is above the target`() = runComposeUiTest {
+        // Given
+        val uiState = aDetail(area = anAreaWithTarget20(currentTemperature = 20.5, heaterOn = true))
+        lateinit var colors: ColorScheme
+
+        // When
+        setContent {
+            colors = MaterialTheme.colorScheme
+            AreaDetailContent(uiState = uiState)
+        }
+
+        // Then
+        onNodeWithContentDescription("Obiettivo 20.0°").textColor() shouldBe colors.onSurfaceVariant
+        onNodeWithText("Acceso ora").assertIsDisplayed()
+    }
+
+    @Test
+    fun `should tell that the heating is on, without the target, when heating is not active`() = runComposeUiTest {
+        // Given
+        val uiState = aDetail(
+            area = anAreaWithTarget20(currentTemperature = 20.5, heaterOn = true),
+            heatingActive = FieldResult.Success(false)
+        )
+
+        // When
+        setContent { AreaDetailContent(uiState = uiState) }
+
+        // Then
+        onNodeWithContentDescription("Obiettivo 20.0°").assertDoesNotExist()
+        onNodeWithText("Acceso ora").assertIsDisplayed()
     }
 
     @Test
@@ -484,6 +580,22 @@ class AreaDetailContentTest {
         measurements = anAreaMeasurements(heating = aHeatingMeasurements(targetTemperature = targetTemperature))
     )
 
+    private fun anAreaWithHeater(heaterOn: FieldResult<Boolean?>) = anArea(
+        measurements = anAreaMeasurements(
+            heating = aHeatingMeasurements(targetTemperature = FieldResult.Success(21.0), heaterOn = heaterOn)
+        )
+    )
+
+    private fun anAreaWithTarget20(currentTemperature: Double, heaterOn: Boolean) = anArea(
+        measurements = anAreaMeasurements(
+            heating = aHeatingMeasurements(
+                currentTemperature = FieldResult.Success(currentTemperature),
+                targetTemperature = FieldResult.Success(20.0),
+                heaterOn = FieldResult.Success(heaterOn)
+            )
+        )
+    )
+
     private fun aDetail(
         area: Area = anAreaWithTarget(FieldResult.Success(21.0)),
         heatingActive: FieldResult<Boolean> = FieldResult.Success(true),
@@ -501,3 +613,8 @@ class AreaDetailContentTest {
 
 private fun SemanticsNodeInteractionCollection.texts() =
     fetchSemanticsNodes().map { node -> node.config[SemanticsProperties.Text].joinToString(separator = " ") { it.text } }
+
+/** The content description of each node, as a screen reader says it. */
+private fun SemanticsNodeInteractionCollection.readings() = fetchSemanticsNodes().map { node ->
+    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(separator = " ")
+}

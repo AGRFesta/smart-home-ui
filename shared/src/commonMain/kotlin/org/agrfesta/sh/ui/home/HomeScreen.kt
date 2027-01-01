@@ -67,6 +67,7 @@ import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.components.AppHeader
 import org.agrfesta.sh.ui.components.CurrentTemperature
 import org.agrfesta.sh.ui.components.FieldWarning
+import org.agrfesta.sh.ui.components.HeaterOnSign
 import org.agrfesta.sh.ui.components.HumidityRow
 import org.agrfesta.sh.ui.components.ReconnectingIndicator
 import org.agrfesta.sh.ui.components.TargetTemperatureValue
@@ -424,15 +425,15 @@ private fun AreaRow(area: Area, heatingActive: Boolean, onClick: () -> Unit) {
             .padding(vertical = 12.dp),
         info = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                // The signs go below the name when they do not fit next to it: they never take its width.
+                FlowRow(
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = area.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+                    Text(text = area.name, style = MaterialTheme.typography.titleMedium)
+                    area.measurements.heating?.let {
+                        HeaterOnSign(heaterOn = it.heaterOn, style = MaterialTheme.typography.titleMedium)
+                    }
                     when (val activeAlerts = area.activeAlerts) {
                         is Failure -> FieldWarning(
                             tag = "area_alerts_warning",

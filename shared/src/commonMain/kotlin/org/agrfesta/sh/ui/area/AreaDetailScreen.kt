@@ -58,7 +58,10 @@ import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.TimeOfDay
 import org.agrfesta.sh.ui.api.Weekday
 import org.agrfesta.sh.ui.components.CurrentTemperature
+import org.agrfesta.sh.ui.components.ErrorLine
 import org.agrfesta.sh.ui.components.FieldWarning
+import org.agrfesta.sh.ui.components.HeaterOnLine
+import org.agrfesta.sh.ui.components.HeaterStateUnavailableLine
 import org.agrfesta.sh.ui.components.HumidityRow
 import org.agrfesta.sh.ui.components.ReconnectingIndicator
 import org.agrfesta.sh.ui.components.TargetTemperatureValue
@@ -125,6 +128,8 @@ private fun AreaDetail(uiState: AreaDetailUiState.Success, onScheduleRetry: () -
                 (uiState.schedule as? ScheduleUiState.Loaded)?.let { untilLabel(change, today = it.today.day) }
             }
         )
+        // Below the summary: next to the temperature its text would push the target away.
+        uiState.area.measurements.heating?.let { HeaterStateUnavailableLine(heaterOn = it.heaterOn) }
         AlertLines(activeAlerts = uiState.area.activeAlerts)
         ScheduleSection(uiState = uiState, onRetry = onScheduleRetry)
     }
@@ -144,11 +149,14 @@ private fun Summary(measurements: AreaMeasurements, heatingActive: Boolean, targ
         modifier = Modifier.fillMaxWidth()
     ) {
         heating?.let {
-            CurrentTemperature(
-                currentTemperature = it.currentTemperature,
-                style = MaterialTheme.typography.displayLarge,
-                warningStyle = MaterialTheme.typography.titleLarge
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CurrentTemperature(
+                    currentTemperature = it.currentTemperature,
+                    style = MaterialTheme.typography.displayLarge,
+                    warningStyle = MaterialTheme.typography.titleLarge
+                )
+                HeaterOnLine(heaterOn = it.heaterOn)
+            }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (heating != null && heatingActive && heating.targetTemperature != FieldResult.Success(null)) {
@@ -179,11 +187,11 @@ private fun untilLabel(change: ScheduleChange, today: Weekday): String {
 @Composable
 private fun AlertLines(activeAlerts: FieldResult<List<String>>) {
     when (activeAlerts) {
-        is FieldResult.Failure -> AlertLine(text = "Allerte non disponibili") {
+        is FieldResult.Failure -> ErrorLine(text = "Allerte non disponibili") {
             FieldWarning(tag = "alerts_warning", description = null, style = MaterialTheme.typography.bodyMedium)
         }
         is FieldResult.Success -> activeAlerts.value.forEach {
-            AlertLine(text = alertLabel(it)) {
+            ErrorLine(text = alertLabel(it)) {
                 TextIcon(
                     icon = Res.drawable.ic_warning,
                     style = MaterialTheme.typography.bodyMedium,
@@ -191,15 +199,6 @@ private fun AlertLines(activeAlerts: FieldResult<List<String>>) {
                 )
             }
         }
-    }
-}
-
-/** The [sign] says nothing to a screen reader: the text next to it already says it. */
-@Composable
-private fun AlertLine(text: String, sign: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        sign()
-        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 

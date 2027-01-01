@@ -44,7 +44,7 @@ emoji or text character stands for an icon. One character stays text, because it
 absent measurement.
 
 An icon says nothing to a screen reader by default. It gets a name only when no text next to it says the same: the
-value missing behind `FieldWarning`, the number of alerts on an area row, a button with only an icon. A measurement is read
+value missing behind `FieldWarning`, the number of alerts on an area row, the flame of an area where the heating is on, a button with only an icon. A measurement is read
 with its name (`Umidità 45%`), and tests look for these names with `hasContentDescription`.
 
 ---

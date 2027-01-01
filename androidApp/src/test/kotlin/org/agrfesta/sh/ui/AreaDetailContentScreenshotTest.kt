@@ -72,6 +72,16 @@ class AreaDetailContentScreenshotTest {
     @Config(qualifiers = "w360dp-h1000dp-port-xxhdpi")
     fun areaDetailContent_otherDayOpen() = capture(aDetail(), openDay = "Domenica")
 
+    @Test
+    fun areaDetailContent_heaterOn() = capture(aDetail(heaterOn = FieldResult.Success(true)))
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
+    fun areaDetailContent_heaterOn_dark() = capture(aDetail(heaterOn = FieldResult.Success(true)))
+
+    @Test
+    fun areaDetailContent_heaterUnknown() = capture(aDetail(heaterOn = FieldResult.Failure("unknown state")))
+
     private fun capture(uiState: AreaDetailUiState, fontScale: Float = 1f, openDay: String? = null) = runComposeUiTest {
         setContent {
             val density = LocalDensity.current.density
@@ -89,6 +99,7 @@ class AreaDetailContentScreenshotTest {
         connectionState: ConnectionState = ConnectionState.Connected,
         schedule: ScheduleUiState = saturdayMorning(),
         activeAlerts: List<String> = listOf("BATTERY_LOW"),
+        heaterOn: FieldResult<Boolean?> = FieldResult.Success(null),
     ) = AreaDetailUiState.Success(
         area = Area(
             id = "living-room",
@@ -96,7 +107,8 @@ class AreaDetailContentScreenshotTest {
             measurements = AreaMeasurements(
                 heating = HeatingMeasurements(
                     currentTemperature = FieldResult.Success(19.5),
-                    targetTemperature = FieldResult.Success(targetTemperature)
+                    targetTemperature = FieldResult.Success(targetTemperature),
+                    heaterOn = heaterOn
                 ),
                 humidity = HumidityMeasurements(relative = FieldResult.Success(0.45))
             ),
