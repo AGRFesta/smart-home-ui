@@ -3,11 +3,14 @@ package org.agrfesta.sh.ui.home
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -35,6 +38,14 @@ class HomeViewModel(
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private val _homeUpdates = MutableSharedFlow<HomeResponse>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
+    /** Every event of the stream from now on: [uiState] says nothing when an event repeats the values it has. */
+    val homeUpdates: Flow<HomeResponse> = _homeUpdates.asSharedFlow()
+
     // Android can recreate the activity while the token is being rejected: the event waits for the next collector.
     private val _unauthorizedEvent = Channel<Unit>(Channel.CONFLATED)
     val unauthorizedEvent: Flow<Unit> = _unauthorizedEvent.receiveAsFlow()
@@ -55,7 +66,10 @@ class HomeViewModel(
                 try {
                     homeStreamApiClient.streamHome(token).collect { event ->
                         when (event) {
-                            is HomeStreamEvent.Data -> _uiState.update { it.withHome(event.homeResponse) }
+                            is HomeStreamEvent.Data -> {
+                                _uiState.update { it.withHome(event.homeResponse) }
+                                _homeUpdates.tryEmit(event.homeResponse)
+                            }
                             is HomeStreamEvent.Unauthorized -> {
                                 heatingCommandJob?.cancel()
                                 strategyCommandJob?.cancel()

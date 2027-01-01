@@ -26,7 +26,9 @@ class RetainedViewModels(deps: AppDependencies) : ViewModel() {
         AreaDetailViewModel(
             areaId = areaId,
             homeUiState = homeViewModel.uiState,
+            homeUpdates = homeViewModel.homeUpdates,
             areaApiClient = deps.areaApiClient,
+            heatingApiClient = deps.heatingApiClient,
             tokenRepository = deps.tokenRepository,
             clock = deps.weekClock,
             onTokenRejected = homeViewModel::rejectToken,

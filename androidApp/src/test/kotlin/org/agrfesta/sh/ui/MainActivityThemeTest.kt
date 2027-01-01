@@ -390,7 +390,8 @@ class MainActivityThemeTest {
                 measurements = AreaMeasurements(
                     heating = HeatingMeasurements(
                         currentTemperature = FieldResult.Success(19.5),
-                        targetTemperature = FieldResult.Success(21.0)
+                        targetTemperature = FieldResult.Success(21.0),
+                        heaterOn = FieldResult.Success(false)
                     )
                 )
             )

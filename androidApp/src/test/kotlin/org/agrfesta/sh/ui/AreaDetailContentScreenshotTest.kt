@@ -1,9 +1,11 @@
 package org.agrfesta.sh.ui
 
+import android.os.Looper
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -16,6 +18,7 @@ import org.agrfesta.sh.ui.api.AreaMeasurements
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingInterval
 import org.agrfesta.sh.ui.api.HeatingMeasurements
+import org.agrfesta.sh.ui.api.HeatingProfile
 import org.agrfesta.sh.ui.api.HeatingSchedule
 import org.agrfesta.sh.ui.api.HumidityMeasurements
 import org.agrfesta.sh.ui.api.TimeOfDay
@@ -23,6 +26,7 @@ import org.agrfesta.sh.ui.api.Weekday
 import org.agrfesta.sh.ui.area.AreaDetailContent
 import org.agrfesta.sh.ui.area.AreaDetailUiState
 import org.agrfesta.sh.ui.area.DaySchedule
+import org.agrfesta.sh.ui.area.ProfileUiState
 import org.agrfesta.sh.ui.area.ScheduleChange
 import org.agrfesta.sh.ui.area.ScheduleUiState
 import org.agrfesta.sh.ui.area.otherDays
@@ -31,6 +35,7 @@ import org.agrfesta.sh.ui.home.ConnectionState
 import org.agrfesta.sh.ui.theme.PikestaTheme
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -82,6 +87,46 @@ class AreaDetailContentScreenshotTest {
     @Test
     fun areaDetailContent_heaterUnknown() = capture(aDetail(heaterOn = FieldResult.Failure("unknown state")))
 
+    @Test
+    fun areaDetailContent_noHeater() = capture(aDetail(heaterOn = FieldResult.Success(null)))
+
+    @Test
+    fun areaDetailContent_profileLoading() = capture(aDetail(profile = ProfileUiState.Loading))
+
+    @Test
+    fun areaDetailContent_profileUnavailable() = capture(aDetail(profile = ProfileUiState.Unavailable))
+
+    @Test
+    fun areaDetailContent_profileChanging() = capture(aDetail(profile = following(work).copy(changing = true)))
+
+    @Test
+    fun areaDetailContent_profileChangeFailed() = capture(aDetail(profile = following(work).copy(changeFailed = true)))
+
+    @Test
+    fun areaDetailContent_profileLongName_largeFont() = capture(
+        aDetail(profile = following(HeatingProfile(id = "long", name = "Lavoro da casa nei giorni feriali"))),
+        fontScale = 2f
+    )
+
+    @Test
+    fun areaDetailContent_profileChoice() = captureDialog("Lavoro")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-port-night-xxhdpi")
+    fun areaDetailContent_profileChoice_dark() = captureDialog("Lavoro")
+
+    @Test
+    fun areaDetailContent_noProfileConfirmation() = captureDialog("Lavoro", "Nessun profilo")
+
+    private fun captureDialog(vararg taps: String) = runComposeUiTest {
+        setContent { PikestaTheme { Surface { AreaDetailContent(uiState = aDetail()) } } }
+        taps.forEach { onNodeWithText(it).performClick() }
+        // The window of a dialog that has just closed stays in the image until the main looper removes it.
+        waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        onNode(isDialog()).captureRoboImage()
+    }
+
     private fun capture(uiState: AreaDetailUiState, fontScale: Float = 1f, openDay: String? = null) = runComposeUiTest {
         setContent {
             val density = LocalDensity.current.density
@@ -93,13 +138,21 @@ class AreaDetailContentScreenshotTest {
         onRoot().captureRoboImage()
     }
 
+    private val work = HeatingProfile(id = "work", name = "Lavoro")
+
+    private fun following(followed: HeatingProfile) = ProfileUiState.Loaded(
+        profiles = listOf(HeatingProfile(id = "frost", name = "Antigelo"), followed),
+        followed = followed
+    )
+
     private fun aDetail(
         heatingActive: Boolean = true,
         targetTemperature: Double? = 21.0,
         connectionState: ConnectionState = ConnectionState.Connected,
         schedule: ScheduleUiState = saturdayMorning(),
         activeAlerts: List<String> = listOf("BATTERY_LOW"),
-        heaterOn: FieldResult<Boolean?> = FieldResult.Success(null),
+        heaterOn: FieldResult<Boolean?> = FieldResult.Success(false),
+        profile: ProfileUiState = following(work),
     ) = AreaDetailUiState.Success(
         area = Area(
             id = "living-room",
@@ -117,6 +170,7 @@ class AreaDetailContentScreenshotTest {
         heatingActive = FieldResult.Success(heatingActive),
         connectionState = connectionState,
         schedule = schedule,
+        profile = profile,
         // As the ViewModel gives it: the target of 21° is the one of the span in progress, until 11:00.
         targetUntil = ScheduleChange(daysAhead = 0, time = TimeOfDay(11, 0))
             .takeIf { heatingActive && targetTemperature != null && schedule is ScheduleUiState.Loaded }

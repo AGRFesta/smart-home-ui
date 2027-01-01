@@ -82,7 +82,14 @@ fun AreaDetailScreen(viewModel: AreaDetailViewModel, onBack: () -> Unit) {
     }
     val uiState by viewModel.uiState.collectAsState()
     Surface {
-        AreaDetailContent(uiState = uiState, onBack = onBack, onScheduleRetry = viewModel::retrySchedule)
+        AreaDetailContent(
+            uiState = uiState,
+            onBack = onBack,
+            onScheduleRetry = viewModel::retrySchedule,
+            onProfileChoose = viewModel::chooseProfile,
+            onProfileFailureDismiss = viewModel::dismissProfileFailure,
+            onProfileRetry = viewModel::retryProfile
+        )
     }
 }
 
@@ -91,6 +98,9 @@ fun AreaDetailContent(
     uiState: AreaDetailUiState,
     onBack: () -> Unit = {},
     onScheduleRetry: () -> Unit = {},
+    onProfileChoose: (profileId: String?) -> Unit = {},
+    onProfileFailureDismiss: () -> Unit = {},
+    onProfileRetry: () -> Unit = {},
 ) {
     Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
         TitleBar(title = (uiState as? AreaDetailUiState.Success)?.area?.name.orEmpty(), onBack = onBack)
@@ -101,7 +111,15 @@ fun AreaDetailContent(
             is AreaDetailUiState.Error -> Centered { Text(text = uiState.message) }
             is AreaDetailUiState.Success -> {
                 if (uiState.connectionState == ConnectionState.Reconnecting) ReconnectingIndicator()
-                AreaDetail(uiState = uiState, onScheduleRetry = onScheduleRetry)
+                AreaDetail(uiState = uiState, onScheduleRetry = onScheduleRetry) {
+                    ProfileSection(
+                        areaName = uiState.area.name,
+                        profile = uiState.profile,
+                        onChoose = onProfileChoose,
+                        onFailureDismiss = onProfileFailureDismiss,
+                        onRetry = onProfileRetry
+                    )
+                }
             }
         }
     }
@@ -113,7 +131,11 @@ private fun Centered(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AreaDetail(uiState: AreaDetailUiState.Success, onScheduleRetry: () -> Unit) {
+private fun AreaDetail(
+    uiState: AreaDetailUiState.Success,
+    onScheduleRetry: () -> Unit,
+    profileSection: @Composable () -> Unit,
+) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -131,6 +153,7 @@ private fun AreaDetail(uiState: AreaDetailUiState.Success, onScheduleRetry: () -
         // Below the summary: next to the temperature its text would push the target away.
         uiState.area.measurements.heating?.let { HeaterStateUnavailableLine(heaterOn = it.heaterOn) }
         AlertLines(activeAlerts = uiState.area.activeAlerts)
+        if (uiState.area.hasHeater()) profileSection()
         ScheduleSection(uiState = uiState, onRetry = onScheduleRetry)
     }
 }
@@ -210,14 +233,14 @@ private fun alertLabel(type: String) = when (type) {
 @Composable
 private fun ScheduleSection(uiState: AreaDetailUiState.Success, onRetry: () -> Unit) {
     val targetTemperature = uiState.area.measurements.heating?.targetTemperature
-    if (targetTemperature == null || targetTemperature == FieldResult.Success(null)) {
+    if (!uiState.area.hasHeater() || targetTemperature == null || targetTemperature == FieldResult.Success(null)) {
         // The backend answers with a default schedule for an area without one: it would look like a real one.
         SectionMessage(text = "Nessun programma di riscaldamento in uso")
         return
     }
     when (val schedule = uiState.schedule) {
         ScheduleUiState.Loading -> CircularProgressIndicator(modifier = Modifier.testTag("schedule_loading_indicator"))
-        ScheduleUiState.Unavailable -> ScheduleFailure(onRetry = onRetry)
+        ScheduleUiState.Unavailable -> ReadingFailure(text = "Programma non disponibile", onRetry = onRetry)
         is ScheduleUiState.Loaded -> WeekSchedule(schedule = schedule, heatingActive = uiState.heatingActive)
     }
 }
@@ -418,7 +441,7 @@ private class SpanShades(schedule: ScheduleUiState.Loaded) {
 }
 
 @Composable
-private fun SectionMessage(text: String) {
+internal fun SectionMessage(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -475,10 +498,10 @@ private fun Weekday.label() = when (this) {
 }
 
 @Composable
-private fun ScheduleFailure(onRetry: () -> Unit) {
+internal fun ReadingFailure(text: String, onRetry: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = "Programma non disponibile",
+            text = text,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
         )

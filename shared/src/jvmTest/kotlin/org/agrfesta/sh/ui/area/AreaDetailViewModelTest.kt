@@ -2,6 +2,7 @@ package org.agrfesta.sh.ui.area
 
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -9,6 +10,7 @@ import io.mockk.mockk
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -22,13 +24,17 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.AreaApiClient
+import org.agrfesta.sh.ui.api.AreaHeatingProfileResult
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.HeatingApiClient
 import org.agrfesta.sh.ui.api.HeatingInterval
+import org.agrfesta.sh.ui.api.HeatingProfile
+import org.agrfesta.sh.ui.api.HeatingProfilesResult
 import org.agrfesta.sh.ui.api.HeatingSchedule
 import org.agrfesta.sh.ui.api.HeatingScheduleResult
 import org.agrfesta.sh.ui.api.HomeStreamApiClient
 import org.agrfesta.sh.ui.api.HomeStreamEvent
+import org.agrfesta.sh.ui.api.SetAreaHeatingProfileResult
 import org.agrfesta.sh.ui.api.TimeOfDay
 import org.agrfesta.sh.ui.api.Weekday
 import org.agrfesta.sh.ui.home.ConnectionState
@@ -59,10 +65,16 @@ class AreaDetailViewModelTest {
         coEvery { it.fetchHeatingSchedule(any(), any()) } coAnswers {
             CompletableDeferred<HeatingScheduleResult>().await()
         }
+        coEvery { it.fetchHeatingProfile(any(), any()) } coAnswers {
+            CompletableDeferred<AreaHeatingProfileResult>().await()
+        }
+    }
+    private val heatingApiClient = mockk<HeatingApiClient>().also {
+        coEvery { it.fetchProfiles(any()) } coAnswers { CompletableDeferred<HeatingProfilesResult>().await() }
     }
     private val tokenRepository = mockk<TokenRepository>().also { every { it.getToken() } returns "test-token" }
     private val homeViewModel =
-        HomeViewModel(homeStreamApiClient, mockk<HeatingApiClient>(), tokenRepository, testScope)
+        HomeViewModel(homeStreamApiClient, heatingApiClient, tokenRepository, testScope)
     private var now = WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15))
 
     @Test
@@ -401,6 +413,23 @@ class AreaDetailViewModelTest {
     }
 
     @Test
+    fun `the end of the target is not known in an area without a heater`() {
+        // Given
+        backendReturns(aWeekendSchedule)
+        now = WeekMoment(Weekday.SATURDAY, TimeOfDay(9, 15))
+        dashboardShows(
+            aLivingRoom(target = FieldResult.Success(21.0), heaterOn = FieldResult.Success(null)),
+            heatingActive = FieldResult.Success(true)
+        )
+
+        // When
+        val viewModel = openDetail()
+
+        // Then
+        assertIs<AreaDetailUiState.Success>(viewModel.uiState.value).targetUntil shouldBe null
+    }
+
+    @Test
     fun `when the change comes, the new target lasts until the next one`() {
         // Given
         backendReturns(aWeekendSchedule)
@@ -436,6 +465,563 @@ class AreaDetailViewModelTest {
         assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).now shouldBe TimeOfDay(12, 30)
     }
 
+    @Test
+    fun `the profile that the area follows is available with the others when both answers arrive`() {
+        // Given
+        dashboardShows(aLivingRoom())
+        backendHasProfiles(frost, work)
+        val followedProfile = CompletableDeferred<AreaHeatingProfileResult>()
+        coEvery { areaApiClient.fetchHeatingProfile("test-token", "living-room") } coAnswers { followedProfile.await() }
+
+        // When
+        val viewModel = openDetail()
+
+        // Then
+        viewModel.profile() shouldBe ProfileUiState.Loading
+
+        // When
+        followedProfile.complete(AreaHeatingProfileResult.Success(profileId = "work"))
+        testScope.runCurrent()
+
+        // Then
+        viewModel.profile() shouldBe ProfileUiState.Loaded(profiles = listOf(frost, work), followed = work)
+    }
+
+    @Test
+    fun `no profile is followed when the backend gives none for the area`() {
+        // Given
+        dashboardShows(aLivingRoom())
+        backendHasProfiles(frost, work)
+        areaFollows(null)
+
+        // When
+        val viewModel = openDetail()
+
+        // Then
+        viewModel.profile() shouldBe ProfileUiState.Loaded(profiles = listOf(frost, work), followed = null)
+    }
+
+    @Test
+    fun `the profile is unavailable when one of its two readings fails or does not answer in time, and the rest stays`() {
+        // Given
+        backendReturnsASchedule()
+        dashboardShows(aLivingRoom())
+        val fails: suspend () -> Nothing = { throw RuntimeException("Network error") }
+        val neverAnswers: suspend () -> Nothing = { CompletableDeferred<Nothing>().await() }
+
+        listOf("failure" to fails, "no answer" to neverAnswers).forEach { (outcome, answer) ->
+            listOf("profile of the area", "profiles").forEach { reading ->
+                withClue("$reading: $outcome") {
+                    areaFollows(work)
+                    backendHasProfiles(frost, work)
+                    if (reading == "profiles") coEvery { heatingApiClient.fetchProfiles(any()) } coAnswers { answer() }
+                    else coEvery { areaApiClient.fetchHeatingProfile(any(), any()) } coAnswers { answer() }
+
+                    // When
+                    val viewModel = openDetail()
+                    testScope.advanceTimeBy(16.seconds)
+
+                    // Then
+                    val state = assertIs<AreaDetailUiState.Success>(viewModel.uiState.value)
+                    state.profile shouldBe ProfileUiState.Unavailable
+                    state.area shouldBe aLivingRoom()
+                    assertIs<ScheduleUiState.Loaded>(state.schedule)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the profile is unavailable when the area follows one that is not among the profiles`() {
+        // Given
+        dashboardShows(aLivingRoom())
+        backendHasProfiles(frost)
+        areaFollows(work)
+
+        // When
+        val viewModel = openDetail()
+
+        // Then
+        viewModel.profile() shouldBe ProfileUiState.Unavailable
+    }
+
+    @Test
+    fun `retrying reads the profile and the profiles again, after a new wait, and not the schedule`() {
+        // Given
+        backendReturnsASchedule()
+        dashboardShows(aLivingRoom())
+        areaFollows(work)
+        val retryResponse = CompletableDeferred<HeatingProfilesResult>()
+        coEvery { heatingApiClient.fetchProfiles(any()) } throws
+            RuntimeException("Network error") coAndThen { retryResponse.await() }
+        val viewModel = openDetail()
+        viewModel.profile() shouldBe ProfileUiState.Unavailable
+
+        // When
+        viewModel.retryProfile()
+        testScope.runCurrent()
+        viewModel.retryProfile()
+        testScope.runCurrent()
+
+        // Then
+        viewModel.profile() shouldBe ProfileUiState.Loading
+
+        // When
+        retryResponse.complete(HeatingProfilesResult.Success(listOf(frost, work)))
+        testScope.runCurrent()
+
+        // Then
+        viewModel.profile() shouldBe ProfileUiState.Loaded(profiles = listOf(frost, work), followed = work)
+        coVerify(exactly = 2) { heatingApiClient.fetchProfiles(any()) }
+        coVerify(exactly = 2) { areaApiClient.fetchHeatingProfile(any(), any()) }
+        coVerify(exactly = 1) { areaApiClient.fetchHeatingSchedule(any(), any()) }
+    }
+
+    @Test
+    fun `a token rejected by one or more readings of the detail asks for the access once`() {
+        // Given
+        dashboardShows(aLivingRoom())
+        val accessRequests = collect(homeViewModel.unauthorizedEvent)
+        listOf("the profile of the area", "the profiles", "every reading").forEach { rejected ->
+            withClue(rejected) {
+                accessRequests.clear()
+                areaFollows(work)
+                backendHasProfiles(frost, work)
+                if (rejected != "the profiles") {
+                    coEvery { areaApiClient.fetchHeatingProfile(any(), any()) } returns AreaHeatingProfileResult.Unauthorized
+                }
+                if (rejected != "the profile of the area") {
+                    coEvery { heatingApiClient.fetchProfiles(any()) } returns HeatingProfilesResult.Unauthorized
+                }
+                if (rejected == "every reading") {
+                    coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } returns HeatingScheduleResult.Unauthorized
+                }
+
+                // When
+                openDetail()
+
+                // Then
+                accessRequests.size shouldBe 1
+            }
+        }
+    }
+
+    @Test
+    fun `a token rejected by one reading of the profile asks for the access at once, also when the other one fails or does not answer`() {
+        // Given
+        dashboardShows(aLivingRoom())
+        val accessRequests = collect(homeViewModel.unauthorizedEvent)
+        val fails: suspend () -> Nothing = { throw RuntimeException("Network error") }
+        val neverAnswers: suspend () -> Nothing = { CompletableDeferred<Nothing>().await() }
+
+        listOf("failure" to fails, "no answer" to neverAnswers).forEach { (outcome, answer) ->
+            listOf("the profile of the area", "the profiles").forEach { rejected ->
+                withClue("rejected: $rejected, the other: $outcome") {
+                    accessRequests.clear()
+                    if (rejected == "the profiles") {
+                        coEvery { heatingApiClient.fetchProfiles(any()) } returns HeatingProfilesResult.Unauthorized
+                        coEvery { areaApiClient.fetchHeatingProfile(any(), any()) } coAnswers { answer() }
+                    } else {
+                        coEvery { heatingApiClient.fetchProfiles(any()) } coAnswers { answer() }
+                        coEvery { areaApiClient.fetchHeatingProfile(any(), any()) } returns AreaHeatingProfileResult.Unauthorized
+                    }
+
+                    // When
+                    openDetail()
+
+                    // Then
+                    accessRequests.size shouldBe 1
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `choosing a profile makes the area follow it, and the detail has it after the confirmation`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        val confirmation = CompletableDeferred<SetAreaHeatingProfileResult>()
+        coEvery { areaApiClient.followHeatingProfile("test-token", "living-room", "frost") } coAnswers {
+            confirmation.await()
+        }
+
+        // When
+        viewModel.chooseProfile("frost")
+        testScope.runCurrent()
+
+        // Then
+        viewModel.followed() shouldBe work
+
+        // When
+        confirmation.complete(SetAreaHeatingProfileResult.Success)
+        testScope.runCurrent()
+
+        // Then
+        viewModel.followed() shouldBe frost
+    }
+
+    @Test
+    fun `choosing no profile removes the one that the area follows, and the detail has none after the confirmation`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        val confirmation = CompletableDeferred<SetAreaHeatingProfileResult>()
+        coEvery { areaApiClient.removeHeatingProfile("test-token", "living-room") } coAnswers { confirmation.await() }
+
+        // When
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+
+        // Then
+        viewModel.followed() shouldBe work
+
+        // When
+        confirmation.complete(SetAreaHeatingProfileResult.Success)
+        testScope.runCurrent()
+
+        // Then
+        viewModel.followed() shouldBe null
+    }
+
+    @Test
+    fun `choosing what the area already follows, a profile or none, sends nothing`() {
+        listOf(work, null).forEach { alreadyFollowed ->
+            withClue(alreadyFollowed) {
+                // Given
+                val viewModel = openDetailFollowing(alreadyFollowed)
+                backendConfirmsEveryChoice()
+
+                // When
+                viewModel.chooseProfile(alreadyFollowed?.id)
+                testScope.runCurrent()
+
+                // Then
+                viewModel.followed() shouldBe alreadyFollowed
+                coVerify(exactly = 0) { areaApiClient.followHeatingProfile(any(), any(), any()) }
+                coVerify(exactly = 0) { areaApiClient.removeHeatingProfile(any(), any()) }
+            }
+        }
+    }
+
+    @Test
+    fun `while a choice waits for the confirmation, an event of the stream changes nothing of it and a second one is not sent`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        coEvery { areaApiClient.followHeatingProfile(any(), any(), any()) } coAnswers {
+            CompletableDeferred<SetAreaHeatingProfileResult>().await()
+        }
+        viewModel.chooseProfile("frost")
+        testScope.runCurrent()
+
+        // When
+        streamSends(aLivingRoom(temperature = 20.0))
+        viewModel.chooseProfile("frost")
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+
+        // Then
+        viewModel.profile() shouldBe
+            ProfileUiState.Loaded(profiles = listOf(frost, work), followed = work, changing = true)
+        coVerify(exactly = 1) { areaApiClient.followHeatingProfile(any(), any(), any()) }
+        coVerify(exactly = 0) { areaApiClient.removeHeatingProfile(any(), any()) }
+    }
+
+    @Test
+    fun `after the confirmation the detail waits for the schedule of the new profile, then has it`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule())
+        val newSchedule = CompletableDeferred<HeatingScheduleResult>()
+        coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } coAnswers { newSchedule.await() }
+        backendConfirmsEveryChoice()
+
+        // When
+        viewModel.chooseProfile("frost")
+        testScope.runCurrent()
+
+        // Then
+        viewModel.schedule() shouldBe ScheduleUiState.Loading
+
+        // When
+        newSchedule.complete(
+            HeatingScheduleResult.Success(HeatingSchedule(defaultTemperature = 7.0, intervals = emptyList()))
+        )
+        testScope.runCurrent()
+
+        // Then
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).today.spans shouldBe
+            listOf(ScheduleSpan(TimeOfDay(0, 0), TimeOfDay(24, 0), 7.0))
+    }
+
+    @Test
+    fun `a schedule asked before the confirmation never takes the place of the new one`() {
+        // Given
+        val oldSchedule = CompletableDeferred<HeatingScheduleResult>()
+        backendHasProfiles(frost, work)
+        areaFollows(work)
+        dashboardShows(aLivingRoom())
+        coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } coAnswers { oldSchedule.await() }
+        val viewModel = openDetail()
+        backendConfirmsEveryChoice()
+        backendReturns(HeatingSchedule(defaultTemperature = 7.0, intervals = emptyList()))
+
+        // When
+        viewModel.chooseProfile("frost")
+        testScope.runCurrent()
+        oldSchedule.complete(
+            HeatingScheduleResult.Success(HeatingSchedule(defaultTemperature = 18.0, intervals = emptyList()))
+        )
+        testScope.runCurrent()
+
+        // Then
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).inProgress.temperature shouldBe 7.0
+    }
+
+    @Test
+    fun `when the schedule of the new profile does not arrive, it is unavailable and the area follows the new profile`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        backendConfirmsEveryChoice()
+        coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } throws RuntimeException("Network error")
+
+        // When
+        viewModel.chooseProfile("frost")
+        testScope.runCurrent()
+
+        // Then
+        viewModel.schedule() shouldBe ScheduleUiState.Unavailable
+        viewModel.followed() shouldBe frost
+    }
+
+    @Test
+    fun `after the area stops following a profile, the detail waits for the stream without reading the schedule`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        backendConfirmsEveryChoice()
+
+        // When
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+
+        // Then
+        viewModel.schedule() shouldBe ScheduleUiState.Loading
+        coVerify(exactly = 1) { areaApiClient.fetchHeatingSchedule(any(), any()) }
+    }
+
+    @Test
+    fun `after the area stops following a profile, an event with a target reads the schedule of the area once`() {
+        // Given
+        val target = FieldResult.Success(19.0)
+        val viewModel = openDetailFollowing(work)
+        streamSends(aLivingRoom(target = target))
+        backendConfirmsEveryChoice()
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+        backendReturns(HeatingSchedule(defaultTemperature = 19.0, intervals = emptyList()))
+
+        // When
+        // The same values as before: the area has its own schedule, with the same target.
+        streamSends(aLivingRoom(target = target))
+        streamSends(aLivingRoom(target = target))
+
+        // Then
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).inProgress.temperature shouldBe 19.0
+        coVerify(exactly = 2) { areaApiClient.fetchHeatingSchedule(any(), any()) }
+    }
+
+    @Test
+    fun `after the area stops following a profile, an event without a readable target does not read the schedule`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        backendConfirmsEveryChoice()
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+
+        listOf(FieldResult.Success(null), FieldResult.Failure("error")).forEach { target ->
+            withClue(target) {
+                // When
+                streamSends(aLivingRoom(target = target))
+
+                // Then
+                viewModel.schedule() shouldBe ScheduleUiState.Loading
+                coVerify(exactly = 1) { areaApiClient.fetchHeatingSchedule(any(), any()) }
+            }
+        }
+    }
+
+    @Test
+    fun `a profile chosen while waiting for the stream gives its schedule at once`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        backendConfirmsEveryChoice()
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+        backendReturns(HeatingSchedule(defaultTemperature = 7.0, intervals = emptyList()))
+
+        // When
+        viewModel.chooseProfile("frost")
+        testScope.runCurrent()
+
+        // Then
+        viewModel.followed() shouldBe frost
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).inProgress.temperature shouldBe 7.0
+    }
+
+    @Test
+    fun `a choice that fails, or that has no answer in time, keeps the profile and the schedule and can be repeated`() {
+        // Given
+        val failed = ProfileUiState.Loaded(profiles = listOf(frost, work), followed = work, changeFailed = true)
+        val outcomes = listOf<Pair<String, suspend () -> SetAreaHeatingProfileResult>>(
+            "failure" to { throw RuntimeException("Unexpected status: 404 Not Found") },
+            "no answer" to { CompletableDeferred<SetAreaHeatingProfileResult>().await() }
+        )
+        outcomes.forEach { (outcome, answer) ->
+            listOf("frost", null).forEach { chosen ->
+                withClue("$outcome, chosen: $chosen") {
+                    val viewModel = openDetailFollowing(work)
+                    val scheduleBefore = viewModel.schedule()
+                    coEvery { areaApiClient.followHeatingProfile(any(), any(), any()) } coAnswers { answer() }
+                    coEvery { areaApiClient.removeHeatingProfile(any(), any()) } coAnswers { answer() }
+
+                    // When
+                    viewModel.chooseProfile(chosen)
+                    testScope.advanceTimeBy(16.seconds)
+
+                    // Then
+                    viewModel.profile() shouldBe failed
+                    viewModel.schedule() shouldBe scheduleBefore
+
+                    // When
+                    backendConfirmsEveryChoice()
+                    viewModel.chooseProfile(chosen)
+                    testScope.runCurrent()
+
+                    // Then
+                    viewModel.followed()?.id shouldBe chosen
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a token rejected by a choice asks for the access`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        val accessRequests = collect(homeViewModel.unauthorizedEvent)
+        coEvery { areaApiClient.followHeatingProfile(any(), any(), any()) } returns
+            SetAreaHeatingProfileResult.Unauthorized
+
+        // When
+        viewModel.chooseProfile("frost")
+        testScope.runCurrent()
+
+        // Then
+        accessRequests.size shouldBe 1
+    }
+
+    @Test
+    fun `the failure of a choice stays after an event of the stream, and ends when it is dismissed or with a new choice`() {
+        val endings = listOf<Pair<String, (AreaDetailViewModel) -> Unit>>(
+            "dismissed" to { it.dismissProfileFailure() },
+            "another profile chosen" to { it.chooseProfile("frost") },
+            "the followed profile chosen" to { it.chooseProfile("work") }
+        )
+        endings.forEach { (ending, end) ->
+            withClue(ending) {
+                // Given
+                val viewModel = openDetailFollowing(work)
+                coEvery { areaApiClient.followHeatingProfile(any(), any(), any()) } throws
+                    RuntimeException("Network error") coAndThen {
+                        CompletableDeferred<SetAreaHeatingProfileResult>().await()
+                    }
+                viewModel.chooseProfile("frost")
+                testScope.runCurrent()
+
+                // When
+                streamSends(aLivingRoom(temperature = 20.0))
+
+                // Then
+                viewModel.changeFailed() shouldBe true
+
+                // When
+                end(viewModel)
+                testScope.runCurrent()
+
+                // Then
+                viewModel.changeFailed() shouldBe false
+            }
+        }
+    }
+
+    @Test
+    fun `after a choice without a confirmation, what the detail still has as followed can be chosen and is sent`() {
+        listOf(work to null, null to work).forEach { (followed, unconfirmed) ->
+            listOf(false, true).forEach { dismissed ->
+                withClue("followed: $followed, failure dismissed: $dismissed") {
+                    // Given
+                    clearMocks(areaApiClient, answers = false)
+                    val viewModel = openDetailFollowing(followed)
+                    backendConfirmsNoChoice()
+                    viewModel.chooseProfile(unconfirmed?.id)
+                    testScope.runCurrent()
+                    viewModel.changeFailed() shouldBe true
+                    if (dismissed) viewModel.dismissProfileFailure()
+                    backendConfirmsEveryChoice()
+
+                    // When
+                    viewModel.chooseProfile(followed?.id)
+                    testScope.runCurrent()
+
+                    // Then
+                    viewModel.profile() shouldBe
+                        ProfileUiState.Loaded(profiles = listOf(frost, work), followed = followed)
+                    if (followed == null) coVerify(exactly = 1) { areaApiClient.removeHeatingProfile("test-token", "living-room") }
+                    else coVerify(exactly = 1) { areaApiClient.followHeatingProfile("test-token", "living-room", "work") }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `after the followed profile is chosen again and confirmed, the detail has its schedule and repeating it sends nothing`() {
+        // Given
+        val viewModel = openDetailFollowing(work)
+        backendConfirmsNoChoice()
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+        backendConfirmsEveryChoice()
+        backendReturns(HeatingSchedule(defaultTemperature = 18.0, intervals = emptyList()))
+
+        // When
+        viewModel.chooseProfile("work")
+        testScope.runCurrent()
+        viewModel.chooseProfile("work")
+        testScope.runCurrent()
+
+        // Then
+        assertIs<ScheduleUiState.Loaded>(viewModel.schedule()).inProgress.temperature shouldBe 18.0
+        coVerify(exactly = 1) { areaApiClient.followHeatingProfile(any(), any(), any()) }
+    }
+
+    @Test
+    fun `after no profile is chosen again and confirmed, the detail waits for the stream and repeating it sends nothing`() {
+        // Given
+        val viewModel = openDetailFollowing(null)
+        backendConfirmsNoChoice()
+        viewModel.chooseProfile("work")
+        testScope.runCurrent()
+        backendConfirmsEveryChoice()
+
+        // When
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+        viewModel.chooseProfile(null)
+        testScope.runCurrent()
+
+        // Then
+        viewModel.schedule() shouldBe ScheduleUiState.Loading
+        coVerify(exactly = 1) { areaApiClient.removeHeatingProfile(any(), any()) }
+    }
+
     // 17° on Friday from 23:00 to 07:00, 21° on Saturday and Sunday from 08:30 to 11:00, 19° otherwise.
     private val aWeekendSchedule = HeatingSchedule(
         defaultTemperature = 19.0,
@@ -448,6 +1034,44 @@ class AreaDetailViewModelTest {
     private fun backendReturns(schedule: HeatingSchedule) {
         coEvery { areaApiClient.fetchHeatingSchedule(any(), any()) } returns HeatingScheduleResult.Success(schedule)
     }
+
+    private val frost = HeatingProfile(id = "frost", name = "Antigelo")
+    private val work = HeatingProfile(id = "work", name = "Lavoro")
+
+    private fun areaFollows(profile: HeatingProfile?) {
+        coEvery { areaApiClient.fetchHeatingProfile("test-token", "living-room") } returns
+            AreaHeatingProfileResult.Success(profile?.id)
+    }
+
+    private fun backendHasProfiles(vararg profiles: HeatingProfile) {
+        coEvery { heatingApiClient.fetchProfiles("test-token") } returns
+            HeatingProfilesResult.Success(profiles.toList())
+    }
+
+    /** The detail is open and everything is read: the area follows [followed], with its schedule. */
+    private fun openDetailFollowing(followed: HeatingProfile?): AreaDetailViewModel {
+        backendReturnsASchedule()
+        backendHasProfiles(frost, work)
+        areaFollows(followed)
+        dashboardShows(aLivingRoom())
+        return openDetail()
+    }
+
+    private fun backendConfirmsEveryChoice() {
+        coEvery { areaApiClient.followHeatingProfile(any(), any(), any()) } returns SetAreaHeatingProfileResult.Success
+        coEvery { areaApiClient.removeHeatingProfile(any(), any()) } returns SetAreaHeatingProfileResult.Success
+    }
+
+    private fun backendConfirmsNoChoice() {
+        coEvery { areaApiClient.followHeatingProfile(any(), any(), any()) } throws RuntimeException("Network error")
+        coEvery { areaApiClient.removeHeatingProfile(any(), any()) } throws RuntimeException("Network error")
+    }
+
+    private fun AreaDetailViewModel.followed() = assertIs<ProfileUiState.Loaded>(profile()).followed
+
+    private fun AreaDetailViewModel.changeFailed() = assertIs<ProfileUiState.Loaded>(profile()).changeFailed
+
+    private fun AreaDetailViewModel.profile() = assertIs<AreaDetailUiState.Success>(uiState.value).profile
 
     private fun AreaDetailViewModel.schedule() = assertIs<AreaDetailUiState.Success>(uiState.value).schedule
 
@@ -467,13 +1091,15 @@ class AreaDetailViewModelTest {
     private fun aLivingRoom(
         temperature: Double = 19.5,
         target: FieldResult<Double?> = FieldResult.Success(null),
+        heaterOn: FieldResult<Boolean?> = FieldResult.Success(false),
     ) = anArea(
         id = "living-room",
         name = "Soggiorno",
         measurements = anAreaMeasurements(
             heating = aHeatingMeasurements(
                 currentTemperature = FieldResult.Success(temperature),
-                targetTemperature = target
+                targetTemperature = target,
+                heaterOn = heaterOn
             )
         )
     )
@@ -493,7 +1119,9 @@ class AreaDetailViewModelTest {
     private fun openDetail() = AreaDetailViewModel(
         areaId = "living-room",
         homeUiState = homeViewModel.uiState,
+        homeUpdates = homeViewModel.homeUpdates,
         areaApiClient = areaApiClient,
+        heatingApiClient = heatingApiClient,
         tokenRepository = tokenRepository,
         clock = { now },
         onTokenRejected = homeViewModel::rejectToken,

@@ -2,6 +2,7 @@ package org.agrfesta.sh.ui.api
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -47,6 +48,17 @@ class KtorHeatingApiClient(
         return when (response.status) {
             HttpStatusCode.OK -> SetHeatingStrategyResult.Success(response.body<HeatingStrategyBody>().strategy)
             HttpStatusCode.Unauthorized -> SetHeatingStrategyResult.Unauthorized
+            else -> throw RuntimeException("Unexpected status: ${response.status}")
+        }
+    }
+
+    override suspend fun fetchProfiles(token: String): HeatingProfilesResult {
+        val response = httpClient.get("${baseUrl.removeSuffix("/")}/heating/profiles") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+        return when (response.status) {
+            HttpStatusCode.OK -> HeatingProfilesResult.Success(response.body())
+            HttpStatusCode.Unauthorized -> HeatingProfilesResult.Unauthorized
             else -> throw RuntimeException("Unexpected status: ${response.status}")
         }
     }

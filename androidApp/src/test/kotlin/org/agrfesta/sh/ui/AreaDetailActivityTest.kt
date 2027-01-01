@@ -157,6 +157,24 @@ class AreaDetailActivityTest {
         }
     }
 
+    @Test
+    fun `should keep the confirmation of no profile open when the phone is rotated`() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // Given
+            homeStream.send(aHome(temperature = 19.5))
+            openTheDetail()
+            composeRule.onNodeWithText("Lavoro").performClick()
+            composeRule.onNodeWithText("Nessun profilo").performClick()
+            composeRule.onNodeWithText("Non seguire nessun profilo?").assertIsDisplayed()
+
+            // When
+            scenario.recreate()
+
+            // Then
+            waitFor(hasText("Non seguire nessun profilo?"))
+        }
+    }
+
     private fun openTheDetail() {
         waitFor(hasText("Soggiorno"))
         composeRule.onNodeWithText("Soggiorno").performClick()
@@ -181,7 +199,8 @@ class AreaDetailActivityTest {
                 measurements = AreaMeasurements(
                     heating = HeatingMeasurements(
                         currentTemperature = FieldResult.Success(temperature),
-                        targetTemperature = FieldResult.Success(18.0)
+                        targetTemperature = FieldResult.Success(18.0),
+                        heaterOn = FieldResult.Success(false)
                     )
                 )
             )

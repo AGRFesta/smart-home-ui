@@ -577,7 +577,9 @@ class AreaDetailContentTest {
     }
 
     private fun anAreaWithTarget(targetTemperature: FieldResult<Double?>) = anArea(
-        measurements = anAreaMeasurements(heating = aHeatingMeasurements(targetTemperature = targetTemperature))
+        measurements = anAreaMeasurements(
+            heating = aHeatingMeasurements(targetTemperature = targetTemperature, heaterOn = FieldResult.Success(false))
+        )
     )
 
     private fun anAreaWithHeater(heaterOn: FieldResult<Boolean?>) = anArea(
@@ -601,12 +603,14 @@ class AreaDetailContentTest {
         heatingActive: FieldResult<Boolean> = FieldResult.Success(true),
         connectionState: ConnectionState = ConnectionState.Connected,
         schedule: ScheduleUiState = ScheduleUiState.Loading,
+        profile: ProfileUiState = ProfileUiState.Loaded(profiles = emptyList(), followed = null),
         targetUntil: ScheduleChange? = null,
     ) = AreaDetailUiState.Success(
         area = area,
         heatingActive = heatingActive,
         connectionState = connectionState,
         schedule = schedule,
+        profile = profile,
         targetUntil = targetUntil
     )
 }
