@@ -1,20 +1,15 @@
 package org.agrfesta.sh.ui.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -23,8 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,10 +45,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.agrfesta.sh.ui.APP_VERSION
@@ -63,7 +54,6 @@ import org.agrfesta.sh.ui.api.Area
 import org.agrfesta.sh.ui.api.FieldResult
 import org.agrfesta.sh.ui.api.FieldResult.Failure
 import org.agrfesta.sh.ui.api.FieldResult.Success
-import org.agrfesta.sh.ui.api.HeatingStrategy
 import org.agrfesta.sh.ui.components.AppHeader
 import org.agrfesta.sh.ui.components.CommandWait
 import org.agrfesta.sh.ui.components.CurrentTemperature
@@ -78,9 +68,6 @@ import org.agrfesta.sh.ui.components.isBelowTarget
 import org.agrfesta.sh.ui.theme.heating
 import smart_home_ui.shared.generated.resources.Res
 import smart_home_ui.shared.generated.resources.ic_warning
-import kotlin.math.floor
-
-private val StrategyOptions = listOf(HeatingStrategy.ECONOMY, HeatingStrategy.COMFORT)
 
 private val MaxContentWidth = 600.dp
 private val ContentPadding = 16.dp
@@ -97,8 +84,6 @@ fun HomeScreen(viewModel: HomeViewModel, onAreaClick: (areaId: String) -> Unit =
             onHeatingEnabledChange = viewModel::setHeatingEnabled,
             onSwitchOnFailureDismiss = viewModel::dismissSwitchOnFailure,
             onSwitchOffWarningDismiss = viewModel::dismissSwitchOffWarning,
-            onStrategyChange = viewModel::setHeatingStrategy,
-            onStrategyFailureDismiss = viewModel::dismissStrategyFailure,
             onAreaClick = onAreaClick
         )
     }
@@ -110,31 +95,18 @@ private fun GlobalStateBanner(
     onHeatingEnabledChange: (Boolean) -> Unit,
     onSwitchOnFailureDismiss: () -> Unit,
     onSwitchOffWarningDismiss: () -> Unit,
-    onStrategyChange: (HeatingStrategy) -> Unit,
-    onStrategyFailureDismiss: () -> Unit,
 ) {
-    val globalState = uiState.data.globalState
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
     ) {
         HeatingRow(
-            heatingActive = globalState.heatingActive,
+            heatingActive = uiState.data.globalState.heatingActive,
             switchEnabled = uiState.pendingHeatingEnabled == null,
             onEnabledChange = onHeatingEnabledChange
         )
         uiState.pendingHeatingEnabled?.let { enabling ->
             CommandWait(text = if (enabling) "Accensione in corso…" else "Spegnimento in corso…")
-        }
-        if (globalState.heatingActive == Success(true)) {
-            StrategyRow(
-                strategy = globalState.strategy,
-                changing = uiState.pendingStrategy != null,
-                onChange = onStrategyChange
-            )
-            if (uiState.failedStrategy != null) {
-                StrategyFailureMessage(onDismiss = onStrategyFailureDismiss)
-            }
         }
         if (uiState.switchOnFailed) {
             SwitchOnFailureMessage(onDismiss = onSwitchOnFailureDismiss)
@@ -172,7 +144,7 @@ private fun HeatingRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Like the strategy names, the title shrinks with a large system font instead of breaking the word.
+        // The title shrinks with a large system font instead of breaking the word.
         val titleStyle = MaterialTheme.typography.headlineSmall
         Text(
             text = "Riscaldamento",
@@ -254,146 +226,6 @@ private fun HeatingConfirmationDialog(enabled: Boolean, onConfirm: () -> Unit, o
         dismissButton = { TextButton(onClick = onDismiss) { Text(text = "Annulla") } },
         confirmButton = { TextButton(onClick = onConfirm) { Text(text = if (enabled) "Accendi" else "Spegni") } }
     )
-}
-
-@Composable
-private fun StrategyRow(strategy: FieldResult<String?>, changing: Boolean, onChange: (HeatingStrategy) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        when (strategy) {
-            is Failure -> FieldWarning(
-                tag = "strategy_warning",
-                description = "Strategia non disponibile",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            is Success -> StrategyChoice(
-                selected = HeatingStrategy.entries.find { it.name == strategy.value },
-                changing = changing,
-                onChange = onChange
-            )
-        }
-    }
-}
-
-@Composable
-private fun StrategyChoice(
-    selected: HeatingStrategy?,
-    changing: Boolean,
-    onChange: (HeatingStrategy) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BoxWithConstraints {
-            val fontSize = rememberStrategyFontSize(MaterialTheme.typography.bodyLarge, selected, constraints.maxWidth)
-            Row(horizontalArrangement = Arrangement.spacedBy(StrategySpacing), modifier = Modifier.selectableGroup()) {
-                StrategyOptions.forEach { strategy ->
-                    StrategyOption(
-                        text = strategy.label(),
-                        fontSize = fontSize,
-                        selected = strategy == selected,
-                        enabled = !changing,
-                        onClick = { if (strategy != selected) onChange(strategy) }
-                    )
-                }
-            }
-        }
-        if (changing) CommandWait(text = "Cambio in corso…")
-        else Text(text = selected.explanation(), style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** A strategy to choose, as a text: the chosen one is underlined. */
-@Composable
-private fun StrategyOption(text: String, fontSize: TextUnit, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val underline = MaterialTheme.colorScheme.onSurface
-    val color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-    ) {
-        // The underline sits right below the text, not at the bottom of the touch area; its place is kept
-        // also when not chosen, so the text does not move when the choice changes.
-        Column(
-            verticalArrangement = Arrangement.spacedBy(UnderlineSpacing),
-            modifier = Modifier.width(IntrinsicSize.Max)
-        ) {
-            StrategyLabel(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = fontSize,
-                    fontWeight = strategyWeight(selected),
-                    color = if (enabled) color else color.copy(alpha = DisabledAlpha)
-                )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(UnderlineWidth)
-                    .then(if (selected) Modifier.testTag("strategy_underline").background(underline) else Modifier)
-            )
-        }
-    }
-}
-
-/**
- * The size of the names of the strategies: the size of [base], shrunk when needed so that both names stay side
- * by side on one line within [maxWidth] px. With a large system font both shrink by the same amount: wrapping
- * would break the words, and shrinking only one would make them look unequal.
- */
-@Composable
-private fun rememberStrategyFontSize(base: TextStyle, selected: HeatingStrategy?, maxWidth: Int): TextUnit {
-    val measurer = rememberTextMeasurer()
-    val spacing = with(LocalDensity.current) { StrategySpacing.roundToPx() }
-    val naturalWidth = remember(measurer, base, selected, spacing) {
-        StrategyOptions.sumOf { strategy ->
-            measurer.measure(strategy.label(), base.copy(fontWeight = strategyWeight(strategy == selected))).size.width
-        } + spacing * (StrategyOptions.size - 1)
-    }
-    // Rounded down to the hundredth, so the names never exceed the width by a fraction of a pixel.
-    return base.fontSize * minOf(1f, floor(maxWidth * 100f / naturalWidth) / 100f)
-}
-
-private fun strategyWeight(selected: Boolean) = if (selected) FontWeight.Medium else FontWeight.Normal
-
-private val StrategySpacing = 28.dp
-private val UnderlineWidth = 2.dp
-private val UnderlineSpacing = 2.dp
-private const val DisabledAlpha = 0.38f
-
-@Composable
-private fun StrategyLabel(text: String, style: TextStyle) {
-    Text(text = text, style = style, maxLines = 1)
-}
-
-@Composable
-private fun StrategyFailureMessage(onDismiss: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        FieldWarning(tag = "strategy_failure_warning", description = null, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            text = "Strategia non modificata",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.weight(1f)
-        )
-        DismissButton(description = "Chiudi errore di strategia", onClick = onDismiss)
-    }
-}
-
-private fun HeatingStrategy.label() = when (this) {
-    HeatingStrategy.ECONOMY -> "Risparmio"
-    HeatingStrategy.COMFORT -> "Comfort"
-}
-
-private fun HeatingStrategy?.explanation() = when (this) {
-    HeatingStrategy.COMFORT -> "Scalda appena un'area ne ha bisogno"
-    HeatingStrategy.ECONOMY -> "Scalda quando ne hanno bisogno più aree"
-    null -> "Nessuna strategia scelta"
 }
 
 @Composable
@@ -521,8 +353,6 @@ fun HomeContent(
     onHeatingEnabledChange: (Boolean) -> Unit = {},
     onSwitchOnFailureDismiss: () -> Unit = {},
     onSwitchOffWarningDismiss: () -> Unit = {},
-    onStrategyChange: (HeatingStrategy) -> Unit = {},
-    onStrategyFailureDismiss: () -> Unit = {},
     onAreaClick: (areaId: String) -> Unit = {},
 ) {
     // On a wide screen one narrow column keeps the name of each area close to its temperature.
@@ -556,9 +386,7 @@ fun HomeContent(
                                 uiState = uiState,
                                 onHeatingEnabledChange = onHeatingEnabledChange,
                                 onSwitchOnFailureDismiss = onSwitchOnFailureDismiss,
-                                onSwitchOffWarningDismiss = onSwitchOffWarningDismiss,
-                                onStrategyChange = onStrategyChange,
-                                onStrategyFailureDismiss = onStrategyFailureDismiss
+                                onSwitchOffWarningDismiss = onSwitchOffWarningDismiss
                             )
                         }
                         items(uiState.data.areas, key = { it.id }) { area ->

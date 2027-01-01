@@ -123,6 +123,7 @@ class KtorHomeApiClientTest {
     @Test
     fun `fetchHome returns Success carrying the parsed HomeResponse when server responds with 200`() = runTest {
         // Given
+        // The backend up to v1.6 also sends the strategy, which the app does not read.
         val responseBody = """
             {
               "globalState": {
@@ -154,8 +155,7 @@ class KtorHomeApiClientTest {
         val success = assertIs<HomeApiResult.Success>(result)
         success.data shouldBe HomeResponse(
             globalState = GlobalState(
-                heatingActive = FieldResult.Success(true),
-                strategy = FieldResult.Success("COMFORT")
+                heatingActive = FieldResult.Success(true)
             ),
             areas = listOf(
                 Area(
@@ -173,6 +173,21 @@ class KtorHomeApiClientTest {
             )
         )
     }
+
+    @Test
+    fun `fetchHome returns Success when the global state has no heating strategy`() = runTest {
+        // Given
+        val responseBody =
+            """{ "globalState": { "heatingActive": { "type": "success", "value": true } }, "areas": [] }"""
+        val sut = testClient(jsonResponseEngine(responseBody))
+
+        // When
+        val result = sut.fetchHome("any-token")
+
+        // Then
+        val success = assertIs<HomeApiResult.Success>(result)
+        success.data.globalState.heatingActive shouldBe FieldResult.Success(true)
+    }
 }
 
 private fun homeResponseBody(activeAlertsJson: String? = null): String {
@@ -180,8 +195,7 @@ private fun homeResponseBody(activeAlertsJson: String? = null): String {
     return """
         {
           "globalState": {
-            "heatingActive": { "type": "success", "value": true },
-            "strategy":      { "type": "success", "value": "COMFORT" }
+            "heatingActive": { "type": "success", "value": true }
           },
           "areas": [
             {
@@ -205,6 +219,6 @@ private fun jsonResponseEngine(body: String) = MockEngine {
 private fun testClient(engine: MockEngine) = KtorHomeApiClient(
     baseUrl = "http://test",
     httpClient = HttpClient(engine) {
-        install(ContentNegotiation) { json() }
+        install(ContentNegotiation) { json(lenientJson) }
     }
 )

@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On the dashboard, the alert icon of an area goes below the name when the two do not fit on one line, in place of
   narrowing the name (#60).
 
+### Removed
+
+- The choice between `Risparmio` and `Comfort` on the dashboard. To save energy, give the less important areas a
+  heating profile with lower temperatures. The app no longer needs the strategy from the backend, so it works with both
+  v1.6 and v1.7: install this version on every device before the backend v1.7, which earlier versions cannot read.
+  Choose `Comfort` before updating, because with a backend older than v1.7 the strategy in place stays active and the
+  app can no longer change it (#59).
+
 ## [1.4.0] - 2026-12-15
 
 ### Added

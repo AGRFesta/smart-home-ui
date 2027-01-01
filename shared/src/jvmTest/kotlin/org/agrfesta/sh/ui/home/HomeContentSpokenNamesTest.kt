@@ -57,15 +57,12 @@ class HomeContentSpokenNamesTest {
         }
 
     @Test
-    fun `should name the missing value in place of each unreadable value of the strategy and of an area`() =
+    fun `should name the missing value in place of each unreadable value of an area`() =
         runComposeUiTest {
             // Given
             val uiState = HomeUiState.Success(
                 data = aHomeResponse().copy(
-                    globalState = aGlobalState(
-                        heatingActive = FieldResult.Success(true),
-                        strategy = FieldResult.Failure("error")
-                    ),
+                    globalState = aGlobalState(heatingActive = FieldResult.Success(true)),
                     areas = listOf(
                         anArea(
                             activeAlerts = FieldResult.Failure("error"),
@@ -87,7 +84,6 @@ class HomeContentSpokenNamesTest {
             // Then
             onAllNodes(hasContentDescription("non disponibil", substring = true), useUnmergedTree = true)
                 .readings() shouldContainExactlyInAnyOrder listOf(
-                    "Strategia non disponibile",
                     "Allerte non disponibili",
                     "Umidità non disponibile",
                     "Temperatura non disponibile",

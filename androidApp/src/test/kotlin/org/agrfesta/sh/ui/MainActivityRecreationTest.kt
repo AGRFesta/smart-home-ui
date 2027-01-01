@@ -250,10 +250,7 @@ class MainActivityRecreationTest {
     }
 
     private fun aHome(temperature: Double = 19.5, heatingActive: Boolean = true) = HomeResponse(
-        globalState = GlobalState(
-            heatingActive = FieldResult.Success(heatingActive),
-            strategy = FieldResult.Success("COMFORT")
-        ),
+        globalState = GlobalState(heatingActive = FieldResult.Success(heatingActive)),
         areas = listOf(
             Area(
                 id = "living-room",
